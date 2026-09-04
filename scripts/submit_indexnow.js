@@ -62,7 +62,7 @@ async function submitIndexNow() {
       
       // Map file to clean canonical URL
       if (relPath === 'index.html') {
-        return `https://${HOST}`;
+        return `https://${HOST}/`;
       } else if (relPath.endsWith('.html')) {
         return `https://${HOST}/${relPath.slice(0, -5)}`;
       }

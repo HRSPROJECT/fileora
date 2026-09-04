@@ -195,17 +195,27 @@ export default function HeicToJpg() {
         <title>Convert HEIC to JPG Online - 100% Free & Private | Fileora</title>
         <meta name="description" content="Convert iPhone HEIC photos to JPG, PNG, or WebP online for free. Support batch upload. 100% private local browser rendering. No signups." />
         <link rel="canonical" href="https://fileora.tech/heic-to-jpg" data-rh="true" />
+
+        {/* Open Graph */}
+        <meta property="og:site_name" content="Fileora" />
+        <meta property="og:type" content="website" />
+        <meta property="og:url" content="https://fileora.tech/heic-to-jpg" />
         <meta property="og:title" content="Convert HEIC to JPG Online - 100% Free & Private | Fileora" />
         <meta property="og:description" content="Convert iPhone HEIC photos to JPG, PNG, or WebP online for free. Support batch upload. 100% private local browser rendering. No signups." />
-        <meta property="og:url" content="https://fileora.tech/heic-to-jpg" />
-        <meta property="og:type" content="website" />
         <meta property="og:image" content="https://fileora.tech/og-image.png" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta property="og:image:type" content="image/png" />
+        <meta property="og:image:alt" content="Fileora - Free Online Privacy-First File Tools" />
+
+        {/* Twitter */}
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:site" content="@fileora_tech" />
         <meta name="twitter:creator" content="@fileora_tech" />
         <meta name="twitter:title" content="Convert HEIC to JPG Online - 100% Free & Private | Fileora" />
         <meta name="twitter:description" content="Convert iPhone HEIC photos to JPG, PNG, or WebP online for free. Support batch upload. 100% private local browser rendering. No signups." />
         <meta name="twitter:image" content="https://fileora.tech/og-image.png" />
+        <meta name="twitter:image:alt" content="Fileora - Free Online Privacy-First File Tools" />
         <script type="application/ld+json">{JSON.stringify(appSchema)}</script>
         <script type="application/ld+json">{JSON.stringify(faqSchema)}</script>
       </Helmet>
@@ -333,9 +343,9 @@ export default function HeicToJpg() {
               </div>
 
               <div>
-                <h3 style={{ fontSize: '1.1rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px' }}>
+                <div style={{ fontSize: '1.1rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px' }}>
                   Batch Converter Settings
-                </h3>
+                </div>
                 <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Photos: {files.length}</p>
               </div>
 

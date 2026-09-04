@@ -157,17 +157,27 @@ export default function ProtectPdf() {
         <title>Protect PDF - Add Password & Lock PDF Online | Fileora</title>
         <meta name="description" content="Secure your PDF files for free online. Set opening passwords, edit lock codes, copy-protection, and printing blocks locally in your browser." />
         <link rel="canonical" href="https://fileora.tech/protect-pdf" data-rh="true" />
+
+        {/* Open Graph */}
+        <meta property="og:site_name" content="Fileora" />
+        <meta property="og:type" content="website" />
+        <meta property="og:url" content="https://fileora.tech/protect-pdf" />
         <meta property="og:title" content="Protect PDF - Add Password & Lock PDF Online | Fileora" />
         <meta property="og:description" content="Secure your PDF files for free online. Set opening passwords, edit lock codes, copy-protection, and printing blocks locally in your browser." />
-        <meta property="og:url" content="https://fileora.tech/protect-pdf" />
-        <meta property="og:type" content="website" />
         <meta property="og:image" content="https://fileora.tech/og-image.png" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta property="og:image:type" content="image/png" />
+        <meta property="og:image:alt" content="Fileora - Free Online Privacy-First File Tools" />
+
+        {/* Twitter */}
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:site" content="@fileora_tech" />
         <meta name="twitter:creator" content="@fileora_tech" />
         <meta name="twitter:title" content="Protect PDF - Add Password & Lock PDF Online | Fileora" />
         <meta name="twitter:description" content="Secure your PDF files for free online. Set opening passwords, edit lock codes, copy-protection, and printing blocks locally in your browser." />
         <meta name="twitter:image" content="https://fileora.tech/og-image.png" />
+        <meta name="twitter:image:alt" content="Fileora - Free Online Privacy-First File Tools" />
         <script type="application/ld+json">{JSON.stringify(appSchema)}</script>
         <script type="application/ld+json">{JSON.stringify(faqSchema)}</script>
       </Helmet>
@@ -219,7 +229,7 @@ export default function ProtectPdf() {
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2rem', flexWrap: 'wrap' }} className="mobile-grid-1col">
                   {/* Left Side: Passwords Inputs */}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                    <h3 style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--text-primary)', borderBottom: '1px solid var(--border-color)', paddingBottom: '6px' }}>Set Passwords</h3>
+                    <div style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--text-primary)', borderBottom: '1px solid var(--border-color)', paddingBottom: '6px' }}>Set Passwords</div>
                     
                     <div>
                       <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px', textTransform: 'uppercase' }}>Password to Open PDF</label>
@@ -276,7 +286,7 @@ export default function ProtectPdf() {
 
                   {/* Right Side: Permissions Locks */}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                    <h3 style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--text-primary)', borderBottom: '1px solid var(--border-color)', paddingBottom: '6px' }}>Lock Permissions</h3>
+                    <div style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--text-primary)', borderBottom: '1px solid var(--border-color)', paddingBottom: '6px' }}>Lock Permissions</div>
                     
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -342,7 +352,7 @@ export default function ProtectPdf() {
                   </div>
                   
                   <div>
-                    <h3 style={{ fontSize: '1.2rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px' }}>Successfully Locked!</h3>
+                    <div style={{ fontSize: '1.2rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px' }}>Successfully Locked!</div>
                     <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
                       Your document has been locked securely using local javascript encryption keys.
                     </p>

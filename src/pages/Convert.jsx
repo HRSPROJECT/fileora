@@ -34,19 +34,29 @@ export default function Convert() {
       <Navbar />
       <Helmet>
         <title>Free Image Converter — JPG to PNG WebP AVIF | Fileora</title>
-        <meta name="description" content="Convert images between JPG, PNG, WebP and AVIF online for free. Instant browser-based conversion. No signup." />
+        <meta name="description" content="Convert images between JPG, PNG, WebP, and AVIF formats online for free. Instant browser-based conversion with complete privacy. No signup required." />
         <link rel="canonical" href="https://fileora.tech/convert" data-rh="true" />
-        <meta property="og:title" content="Free Image Converter — JPG to PNG WebP AVIF | Fileora" />
-        <meta property="og:description" content="Convert images between JPG, PNG, WebP and AVIF online for free. Instant browser-based conversion. No signup." />
-        <meta property="og:url" content="https://fileora.tech/convert" />
+
+        {/* Open Graph */}
+        <meta property="og:site_name" content="Fileora" />
         <meta property="og:type" content="website" />
+        <meta property="og:url" content="https://fileora.tech/convert" />
+        <meta property="og:title" content="Free Image Converter — JPG to PNG WebP AVIF | Fileora" />
+        <meta property="og:description" content="Convert images between JPG, PNG, WebP, and AVIF formats online for free. Instant browser-based conversion with complete privacy. No signup required." />
         <meta property="og:image" content="https://fileora.tech/og-image.png" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta property="og:image:type" content="image/png" />
+        <meta property="og:image:alt" content="Fileora - Free Online Privacy-First File Tools" />
+
+        {/* Twitter */}
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:site" content="@fileora_tech" />
         <meta name="twitter:creator" content="@fileora_tech" />
         <meta name="twitter:title" content="Free Image Converter — JPG to PNG WebP AVIF | Fileora" />
-        <meta name="twitter:description" content="Convert images between JPG, PNG, WebP and AVIF online for free. Instant browser-based conversion. No signup." />
+        <meta name="twitter:description" content="Convert images between JPG, PNG, WebP, and AVIF formats online for free. Instant browser-based conversion with complete privacy. No signup required." />
         <meta name="twitter:image" content="https://fileora.tech/og-image.png" />
+        <meta name="twitter:image:alt" content="Fileora - Free Online Privacy-First File Tools" />
         <script type="application/ld+json">{JSON.stringify(appSchema)}</script>
         <script type="application/ld+json">{JSON.stringify(faqSchema)}</script>
       </Helmet>

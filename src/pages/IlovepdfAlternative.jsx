@@ -70,17 +70,27 @@ export default function IlovepdfAlternative() {
         <title>Best iLovePDF Alternative: 100% Free, Private & Offline | Fileora</title>
         <meta name="description" content="Looking for a secure iLovePDF alternative? Discover Fileora. Process PDF, Word, and images locally in your browser. No files uploaded, no limits, no signup." />
         <link rel="canonical" href="https://fileora.tech/alternative/ilovepdf" data-rh="true" />
-        <meta property="og:title" content="Best iLovePDF Alternative: 100% Free, Private & Offline | Fileora" />
-        <meta property="og:description" content="Stop uploading confidential files. Compress, convert, merge and split PDFs entirely inside your browser securely with Fileora. No limits." />
-        <meta property="og:url" content="https://fileora.tech/alternative/ilovepdf" />
+
+        {/* Open Graph */}
+        <meta property="og:site_name" content="Fileora" />
         <meta property="og:type" content="website" />
+        <meta property="og:url" content="https://fileora.tech/alternative/ilovepdf" />
+        <meta property="og:title" content="Best iLovePDF Alternative: 100% Free, Private & Offline | Fileora" />
+        <meta property="og:description" content="Looking for a secure iLovePDF alternative? Discover Fileora. Process PDF, Word, and images locally in your browser. No files uploaded, no limits, no signup." />
         <meta property="og:image" content="https://fileora.tech/og-image.png" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta property="og:image:type" content="image/png" />
+        <meta property="og:image:alt" content="Fileora - Free Online Privacy-First File Tools" />
+
+        {/* Twitter */}
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:site" content="@fileora_tech" />
         <meta name="twitter:creator" content="@fileora_tech" />
         <meta name="twitter:title" content="Best iLovePDF Alternative: 100% Free, Private & Offline | Fileora" />
         <meta name="twitter:description" content="Looking for a secure iLovePDF alternative? Discover Fileora. Process PDF, Word, and images locally in your browser. No files uploaded, no limits, no signup." />
         <meta name="twitter:image" content="https://fileora.tech/og-image.png" />
+        <meta name="twitter:image:alt" content="Fileora - Free Online Privacy-First File Tools" />
         <script type="application/ld+json">{JSON.stringify(appSchema)}</script>
         <script type="application/ld+json">{JSON.stringify(faqSchema)}</script>
       </Helmet>

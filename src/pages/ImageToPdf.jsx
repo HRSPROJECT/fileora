@@ -50,20 +50,30 @@ export default function ImageToPdf() {
     <div className="app-shell">
       <Navbar />
       <Helmet>
-        <title>Free Image to PDF Converter Online | Fileora</title>
-        <meta name="description" content="Convert JPG and PNG images to PDF free. Combine multiple images into one PDF. Browser-based, no signup." />
+        <title>Free Image to PDF Converter Online — Combine Photos | Fileora</title>
+        <meta name="description" content="Convert JPG and PNG images to PDF online for free. Combine multiple photos into a single PDF document in your browser. Fast, secure, and no signup." />
         <link rel="canonical" href="https://fileora.tech/image-to-pdf" data-rh="true" />
-        <meta property="og:title" content="Free Image to PDF Converter Online | Fileora" />
-        <meta property="og:description" content="Convert JPG and PNG images to PDF free. Combine multiple images into one PDF. Browser-based, no signup." />
-        <meta property="og:url" content="https://fileora.tech/image-to-pdf" />
+
+        {/* Open Graph */}
+        <meta property="og:site_name" content="Fileora" />
         <meta property="og:type" content="website" />
+        <meta property="og:url" content="https://fileora.tech/image-to-pdf" />
+        <meta property="og:title" content="Free Image to PDF Converter Online — Combine Photos | Fileora" />
+        <meta property="og:description" content="Convert JPG and PNG images to PDF online for free. Combine multiple photos into a single PDF document in your browser. Fast, secure, and no signup." />
         <meta property="og:image" content="https://fileora.tech/og-image.png" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta property="og:image:type" content="image/png" />
+        <meta property="og:image:alt" content="Fileora - Free Online Privacy-First File Tools" />
+
+        {/* Twitter */}
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:site" content="@fileora_tech" />
         <meta name="twitter:creator" content="@fileora_tech" />
-        <meta name="twitter:title" content="Free Image to PDF Converter Online | Fileora" />
-        <meta name="twitter:description" content="Convert JPG and PNG images to PDF free. Combine multiple images into one PDF. Browser-based, no signup." />
+        <meta name="twitter:title" content="Free Image to PDF Converter Online — Combine Photos | Fileora" />
+        <meta name="twitter:description" content="Convert JPG and PNG images to PDF online for free. Combine multiple photos into a single PDF document in your browser. Fast, secure, and no signup." />
         <meta name="twitter:image" content="https://fileora.tech/og-image.png" />
+        <meta name="twitter:image:alt" content="Fileora - Free Online Privacy-First File Tools" />
         <script type="application/ld+json">{JSON.stringify(appSchema)}</script>
         <script type="application/ld+json">{JSON.stringify(faqSchema)}</script>
       </Helmet>

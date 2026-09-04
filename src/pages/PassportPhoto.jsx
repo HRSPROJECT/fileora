@@ -647,18 +647,29 @@ export default function PassportPhoto() {
         <title>Passport Photo Maker Online - Free & Private | Fileora</title>
         <meta name="description" content="Create print-ready passport photos online for free. Visa templates for US, UK, EU, and India. Crop, edit backdrops, and layout photo print grids locally." />
         <link rel="canonical" href="https://fileora.tech/passport-photo" data-rh="true" />
+
+        {/* Open Graph */}
+        <meta property="og:site_name" content="Fileora" />
+        <meta property="og:type" content="website" />
+        <meta property="og:url" content="https://fileora.tech/passport-photo" />
         <meta property="og:title" content="Passport Photo Maker Online - Free & Private | Fileora" />
         <meta property="og:description" content="Create print-ready passport photos online for free. Visa templates for US, UK, EU, and India. Crop, edit backdrops, and layout photo print grids locally." />
-        <meta property="og:url" content="https://fileora.tech/passport-photo" />
-        <meta property="og:type" content="website" />
-        <script type="application/ld+json">{JSON.stringify(appSchema)}</script>
-        <script type="application/ld+json">{JSON.stringify(faqSchema)}</script>
+        <meta property="og:image" content="https://fileora.tech/og-image.png" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta property="og:image:type" content="image/png" />
+        <meta property="og:image:alt" content="Fileora - Free Online Privacy-First File Tools" />
+
+        {/* Twitter */}
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:site" content="@fileora_tech" />
         <meta name="twitter:creator" content="@fileora_tech" />
         <meta name="twitter:title" content="Passport Photo Maker Online - Free & Private | Fileora" />
         <meta name="twitter:description" content="Create print-ready passport photos online for free. Visa templates for US, UK, EU, and India. Crop, edit backdrops, and layout photo print grids locally." />
         <meta name="twitter:image" content="https://fileora.tech/og-image.png" />
+        <meta name="twitter:image:alt" content="Fileora - Free Online Privacy-First File Tools" />
+        <script type="application/ld+json">{JSON.stringify(appSchema)}</script>
+        <script type="application/ld+json">{JSON.stringify(faqSchema)}</script>
       </Helmet>
 
       <main className="tool-main">

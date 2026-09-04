@@ -101,19 +101,29 @@ export default function UnlockPdf() {
       <Navbar />
       <Helmet>
         <title>Free PDF Password Remover — Unlock PDF Online | Fileora</title>
-        <meta name="description" content="Remove password from PDF files online for free. Unlock PDF instantly in your browser. No signup, no server uploads, completely private." />
+        <meta name="description" content="Remove passwords and unlock protected PDF files online for free. Decrypt PDF documents directly in your browser with zero server uploads and 100% privacy." />
         <link rel="canonical" href="https://fileora.tech/unlock-pdf" data-rh="true" />
-        <meta property="og:title" content="Free PDF Password Remover — Unlock PDF Online | Fileora" />
-        <meta property="og:description" content="Remove password from PDF files online for free. Unlock PDF instantly in your browser. No signup, no server uploads, completely private." />
-        <meta property="og:url" content="https://fileora.tech/unlock-pdf" />
+
+        {/* Open Graph */}
+        <meta property="og:site_name" content="Fileora" />
         <meta property="og:type" content="website" />
+        <meta property="og:url" content="https://fileora.tech/unlock-pdf" />
+        <meta property="og:title" content="Free PDF Password Remover — Unlock PDF Online | Fileora" />
+        <meta property="og:description" content="Remove passwords and unlock protected PDF files online for free. Decrypt PDF documents directly in your browser with zero server uploads and 100% privacy." />
         <meta property="og:image" content="https://fileora.tech/og-image.png" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta property="og:image:type" content="image/png" />
+        <meta property="og:image:alt" content="Fileora - Free Online Privacy-First File Tools" />
+
+        {/* Twitter */}
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:site" content="@fileora_tech" />
         <meta name="twitter:creator" content="@fileora_tech" />
         <meta name="twitter:title" content="Free PDF Password Remover — Unlock PDF Online | Fileora" />
-        <meta name="twitter:description" content="Remove password from PDF files online for free. Unlock PDF instantly in your browser. No signup, no server uploads, completely private." />
+        <meta name="twitter:description" content="Remove passwords and unlock protected PDF files online for free. Decrypt PDF documents directly in your browser with zero server uploads and 100% privacy." />
         <meta name="twitter:image" content="https://fileora.tech/og-image.png" />
+        <meta name="twitter:image:alt" content="Fileora - Free Online Privacy-First File Tools" />
         <script type="application/ld+json">{JSON.stringify(appSchema)}</script>
         <script type="application/ld+json">{JSON.stringify(faqSchema)}</script>
       </Helmet>
@@ -156,7 +166,7 @@ export default function UnlockPdf() {
                 <div style={{ padding: '2rem', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px' }}>
                   <FileLock2 size={48} className="animate-pulse" style={{ color: 'var(--accent-primary)' }} />
                   <div>
-                    <h3 style={{ fontSize: '1.2rem', fontWeight: 600, color: 'var(--text-primary)' }}>Password Required</h3>
+                    <div style={{ fontSize: '1.2rem', fontWeight: 600, color: 'var(--text-primary)' }}>Password Required</div>
                     <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', marginTop: '4px' }}>Provide the decryption key to unlock page rendering.</p>
                   </div>
                 </div>
@@ -173,7 +183,7 @@ export default function UnlockPdf() {
               </div>
 
               <div>
-                <h3 style={{ fontSize: '1.1rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px' }}>{file.name}</h3>
+                <div style={{ fontSize: '1.1rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px' }}>{file.name}</div>
                 <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Size: {formatBytes(file.size)}</p>
               </div>
 

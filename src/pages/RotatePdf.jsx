@@ -210,20 +210,30 @@ export default function RotatePdf() {
     <div className="app-shell">
       <Navbar />
       <Helmet>
-        <title>Rotate PDF Online - Free Page Rotator | Fileora</title>
+        <title>Rotate PDF Online Free — Rotate PDF Pages Permanently | Fileora</title>
         <meta name="description" content="Rotate PDF files online for free. Rotate individual pages or all pages at once. Purely browser-based client-side PDF rotation utility. Lossless and private." />
         <link rel="canonical" href="https://fileora.tech/rotate-pdf" data-rh="true" />
-        <meta property="og:title" content="Rotate PDF Online - Free Page Rotator | Fileora" />
-        <meta property="og:description" content="Rotate PDF files online for free. Rotate individual pages or all pages at once. Purely browser-based client-side PDF rotation utility. Lossless and private." />
-        <meta property="og:url" content="https://fileora.tech/rotate-pdf" />
+
+        {/* Open Graph */}
+        <meta property="og:site_name" content="Fileora" />
         <meta property="og:type" content="website" />
+        <meta property="og:url" content="https://fileora.tech/rotate-pdf" />
+        <meta property="og:title" content="Rotate PDF Online Free — Rotate PDF Pages Permanently | Fileora" />
+        <meta property="og:description" content="Rotate PDF files online for free. Rotate individual pages or all pages at once. Purely browser-based client-side PDF rotation utility. Lossless and private." />
         <meta property="og:image" content="https://fileora.tech/og-image.png" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta property="og:image:type" content="image/png" />
+        <meta property="og:image:alt" content="Fileora - Free Online Privacy-First File Tools" />
+
+        {/* Twitter */}
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:site" content="@fileora_tech" />
         <meta name="twitter:creator" content="@fileora_tech" />
-        <meta name="twitter:title" content="Rotate PDF Online - Free Page Rotator | Fileora" />
+        <meta name="twitter:title" content="Rotate PDF Online Free — Rotate PDF Pages Permanently | Fileora" />
         <meta name="twitter:description" content="Rotate PDF files online for free. Rotate individual pages or all pages at once. Purely browser-based client-side PDF rotation utility. Lossless and private." />
         <meta name="twitter:image" content="https://fileora.tech/og-image.png" />
+        <meta name="twitter:image:alt" content="Fileora - Free Online Privacy-First File Tools" />
         <script type="application/ld+json">{JSON.stringify(appSchema)}</script>
         <script type="application/ld+json">{JSON.stringify(faqSchema)}</script>
       </Helmet>
@@ -238,7 +248,7 @@ export default function RotatePdf() {
         {processing && progressText && !pdfDocJS && (
           <div className="container" style={{ maxWidth: '640px', padding: '3rem 1.5rem', background: 'var(--bg-secondary)', borderRadius: '12px', border: '1px solid var(--border-color)', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px', marginBottom: '32px' }}>
             <div className="loading-spinner" />
-            <h3 style={{ color: 'var(--text-primary)', fontSize: '1.2rem', fontWeight: 600 }}>{progressText}</h3>
+            <div style={{ color: 'var(--text-primary)', fontSize: '1.2rem', fontWeight: 600 }}>{progressText}</div>
             <div style={{ width: '100%', maxWidth: '300px', height: '6px', background: 'var(--bg-primary)', borderRadius: '3px', overflow: 'hidden', margin: '8px auto' }}>
               <div style={{ width: `${progressPercent}%`, height: '100%', background: 'var(--accent-primary)', transition: 'width 0.2s' }} />
             </div>
@@ -351,9 +361,9 @@ export default function RotatePdf() {
               </div>
 
               <div>
-                <h3 style={{ fontSize: '1.1rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <div style={{ fontSize: '1.1rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {file.name}
-                </h3>
+                </div>
                 <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Size: {formatBytes(file.size)}</p>
               </div>
 

@@ -393,17 +393,27 @@ export default function SignPdf() {
         <title>Sign PDF Online - Draw or Type PDF Signatures | Fileora</title>
         <meta name="description" content="Sign PDF files online for free. Type standard cursive signatures, draw smooth custom signatures, or upload transparent image PNG stamps. Drag-resizable layout." />
         <link rel="canonical" href="https://fileora.tech/sign-pdf" data-rh="true" />
+
+        {/* Open Graph */}
+        <meta property="og:site_name" content="Fileora" />
+        <meta property="og:type" content="website" />
+        <meta property="og:url" content="https://fileora.tech/sign-pdf" />
         <meta property="og:title" content="Sign PDF Online - Draw or Type PDF Signatures | Fileora" />
         <meta property="og:description" content="Sign PDF files online for free. Type standard cursive signatures, draw smooth custom signatures, or upload transparent image PNG stamps. Drag-resizable layout." />
-        <meta property="og:url" content="https://fileora.tech/sign-pdf" />
-        <meta property="og:type" content="website" />
         <meta property="og:image" content="https://fileora.tech/og-image.png" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta property="og:image:type" content="image/png" />
+        <meta property="og:image:alt" content="Fileora - Free Online Privacy-First File Tools" />
+
+        {/* Twitter */}
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:site" content="@fileora_tech" />
         <meta name="twitter:creator" content="@fileora_tech" />
         <meta name="twitter:title" content="Sign PDF Online - Draw or Type PDF Signatures | Fileora" />
         <meta name="twitter:description" content="Sign PDF files online for free. Type standard cursive signatures, draw smooth custom signatures, or upload transparent image PNG stamps. Drag-resizable layout." />
         <meta name="twitter:image" content="https://fileora.tech/og-image.png" />
+        <meta name="twitter:image:alt" content="Fileora - Free Online Privacy-First File Tools" />
         <script type="application/ld+json">{JSON.stringify(appSchema)}</script>
         <script type="application/ld+json">{JSON.stringify(faqSchema)}</script>
         <style>
@@ -573,9 +583,9 @@ export default function SignPdf() {
               </div>
 
               <div>
-                <h3 style={{ fontSize: '1.1rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px' }}>
+                <div style={{ fontSize: '1.1rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px' }}>
                   Create Signature
-                </h3>
+                </div>
                 <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>File: {file.name}</p>
               </div>
 

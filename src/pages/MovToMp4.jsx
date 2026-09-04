@@ -109,20 +109,30 @@ export default function MovToMp4() {
     <div className="app-shell">
       <Navbar />
       <Helmet>
-        <title>Apple MOV to MP4 Converter Online — Free &amp; Offline | Fileora</title>
+        <title>Apple MOV to MP4 Converter Online — Free & Offline | Fileora</title>
         <meta name="description" content="Convert Apple QuickTime MOV videos to universal MP4 files online for free. 100% offline, privacy-first conversion directly inside your browser." />
         <link rel="canonical" href="https://fileora.tech/mov-to-mp4" data-rh="true" />
-        <meta property="og:title" content="Apple MOV to MP4 Converter Online — Free &amp; Offline | Fileora" />
-        <meta property="og:description" content="Convert Apple QuickTime MOV videos to universal MP4 files online for free. 100% offline, privacy-first conversion directly inside your browser." />
-        <meta property="og:url" content="https://fileora.tech/mov-to-mp4" />
+
+        {/* Open Graph */}
+        <meta property="og:site_name" content="Fileora" />
         <meta property="og:type" content="website" />
+        <meta property="og:url" content="https://fileora.tech/mov-to-mp4" />
+        <meta property="og:title" content="Apple MOV to MP4 Converter Online — Free & Offline | Fileora" />
+        <meta property="og:description" content="Convert Apple QuickTime MOV videos to universal MP4 files online for free. 100% offline, privacy-first conversion directly inside your browser." />
         <meta property="og:image" content="https://fileora.tech/og-image.png" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta property="og:image:type" content="image/png" />
+        <meta property="og:image:alt" content="Fileora - Free Online Privacy-First File Tools" />
+
+        {/* Twitter */}
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:site" content="@fileora_tech" />
         <meta name="twitter:creator" content="@fileora_tech" />
-        <meta name="twitter:title" content="Apple MOV to MP4 Converter Online — Free &amp; Offline | Fileora" />
+        <meta name="twitter:title" content="Apple MOV to MP4 Converter Online — Free & Offline | Fileora" />
         <meta name="twitter:description" content="Convert Apple QuickTime MOV videos to universal MP4 files online for free. 100% offline, privacy-first conversion directly inside your browser." />
         <meta name="twitter:image" content="https://fileora.tech/og-image.png" />
+        <meta name="twitter:image:alt" content="Fileora - Free Online Privacy-First File Tools" />
       </Helmet>
 
       <main className="tool-main">
@@ -145,7 +155,7 @@ export default function MovToMp4() {
             <div className="card" style={{ padding: '3rem 2rem', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1.5rem' }}>
               <div className="loading-spinner" style={{ width: '40px', height: '40px' }} />
               <div>
-                <h3 style={{ fontSize: '1.25rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.5rem' }}>{progressMsg}</h3>
+                <div style={{ fontSize: '1.25rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.5rem' }}>{progressMsg}</div>
                 <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Processing runs entirely client-side. Keep this tab active.</p>
               </div>
               {progressPercent > 0 && (
@@ -185,7 +195,7 @@ export default function MovToMp4() {
 
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
                 <div>
-                  <h3 style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--text-primary)' }}>{file.name.replace(/\.[^/.]+$/, '')}.mp4</h3>
+                  <div style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--text-primary)' }}>{file.name.replace(/\.[^/.]+$/, '')}.mp4</div>
                   <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Size: {formatBytes(resultSize)}</p>
                 </div>
                 <div style={{ display: 'flex', gap: '12px' }}>

@@ -1443,17 +1443,27 @@ export default function Scanner() {
         <title>Free PDF Scanner Online — Scan Documents | Fileora</title>
         <meta name="description" content="Scan multi-page documents securely with your camera. Features auto-border cropping, perspective correction, and professional document filters locally." />
         <link rel="canonical" href="https://fileora.tech/scanner" data-rh="true" />
-        <meta property="og:title" content="Free PDF Scanner Online — Scan Documents | Fileora" />
-        <meta property="og:description" content="Scan documents securely. Multi-page capture with real-time guides, auto-crop boundaries, perspective alignment, and premium contrast filter adjustments." />
-        <meta property="og:url" content="https://fileora.tech/scanner" />
+
+        {/* Open Graph */}
+        <meta property="og:site_name" content="Fileora" />
         <meta property="og:type" content="website" />
+        <meta property="og:url" content="https://fileora.tech/scanner" />
+        <meta property="og:title" content="Free PDF Scanner Online — Scan Documents | Fileora" />
+        <meta property="og:description" content="Scan multi-page documents securely with your camera. Features auto-border cropping, perspective correction, and professional document filters locally." />
         <meta property="og:image" content="https://fileora.tech/og-image.png" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta property="og:image:type" content="image/png" />
+        <meta property="og:image:alt" content="Fileora - Free Online Privacy-First File Tools" />
+
+        {/* Twitter */}
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:site" content="@fileora_tech" />
         <meta name="twitter:creator" content="@fileora_tech" />
         <meta name="twitter:title" content="Free PDF Scanner Online — Scan Documents | Fileora" />
-        <meta name="twitter:description" content="Scan documents securely. Multi-page capture with real-time guides, auto-crop boundaries, perspective alignment, and premium contrast filter adjustments." />
+        <meta name="twitter:description" content="Scan multi-page documents securely with your camera. Features auto-border cropping, perspective correction, and professional document filters locally." />
         <meta name="twitter:image" content="https://fileora.tech/og-image.png" />
+        <meta name="twitter:image:alt" content="Fileora - Free Online Privacy-First File Tools" />
         <script type="application/ld+json">{JSON.stringify(appSchema)}</script>
       </Helmet>
 

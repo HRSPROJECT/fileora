@@ -530,20 +530,30 @@ export default function Share() {
   return (
     <div className="app-shell">
       <Helmet>
-        <title>Secure P2P File Share - Fileora</title>
-        <meta name="description" content="Share large files device-to-device with a secure PIN. Internet required to pair two browsers — file content never uploads to Fileora. All other tools work offline." />
-        <link rel="canonical" href="https://fileora.tech/share" />
-        <meta property="og:title" content="Secure P2P File Share - Fileora" />
-        <meta property="og:description" content="Send files browser-to-browser with a secure PIN. No uploads, no cloud storage." />
-        <meta property="og:url" content="https://fileora.tech/share" />
+        <title>Secure P2P File Share Online — Fast Device-to-Device | Fileora</title>
+        <meta name="description" content="Share large files device-to-device with a secure PIN. Direct browser pairing with 100% privacy—files never upload to our servers." />
+        <link rel="canonical" href="https://fileora.tech/share" data-rh="true" />
+
+        {/* Open Graph */}
+        <meta property="og:site_name" content="Fileora" />
         <meta property="og:type" content="website" />
+        <meta property="og:url" content="https://fileora.tech/share" />
+        <meta property="og:title" content="Secure P2P File Share Online — Fast Device-to-Device | Fileora" />
+        <meta property="og:description" content="Share large files device-to-device with a secure PIN. Direct browser pairing with 100% privacy—files never upload to our servers." />
         <meta property="og:image" content="https://fileora.tech/og-image.png" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta property="og:image:type" content="image/png" />
+        <meta property="og:image:alt" content="Fileora - Free Online Privacy-First File Tools" />
+
+        {/* Twitter */}
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:site" content="@fileora_tech" />
         <meta name="twitter:creator" content="@fileora_tech" />
-        <meta name="twitter:title" content="Secure P2P File Share - Fileora" />
-        <meta name="twitter:description" content="Send files browser-to-browser with a secure PIN. No uploads, no cloud storage." />
+        <meta name="twitter:title" content="Secure P2P File Share Online — Fast Device-to-Device | Fileora" />
+        <meta name="twitter:description" content="Share large files device-to-device with a secure PIN. Direct browser pairing with 100% privacy—files never upload to our servers." />
         <meta name="twitter:image" content="https://fileora.tech/og-image.png" />
+        <meta name="twitter:image:alt" content="Fileora - Free Online Privacy-First File Tools" />
       </Helmet>
 
       <Navbar />
@@ -662,7 +672,7 @@ export default function Share() {
                           <FileText size={20} />
                         </div>
                         <div style={{ textAlign: 'left' }}>
-                          <h4 style={{ fontSize: '14px', fontWeight: 600, wordBreak: 'break-all' }}>{selectedFile.name}</h4>
+                          <div style={{ fontSize: '14px', fontWeight: 600, wordBreak: 'break-all' }}>{selectedFile.name}</div>
                           <span style={{ color: 'var(--text-secondary)', fontSize: '11px' }}>{(selectedFile.size / (1024 * 1024)).toFixed(2)} MB</span>
                         </div>
                       </div>
@@ -895,7 +905,7 @@ export default function Share() {
                         <FileText size={18} />
                       </div>
                       <div>
-                        <h4 style={{ fontSize: '13px', fontWeight: 600, wordBreak: 'break-all' }}>{receivedFile.name}</h4>
+                        <div style={{ fontSize: '13px', fontWeight: 600, wordBreak: 'break-all' }}>{receivedFile.name}</div>
                         <span style={{ color: 'var(--text-secondary)', fontSize: '10px' }}>{(receivedFile.size / (1024 * 1024)).toFixed(2)} MB</span>
                       </div>
                     </div>

@@ -50,20 +50,30 @@ export default function MergePdf() {
     <div className="app-shell">
       <Navbar />
       <Helmet>
-        <title>Free PDF Merger Online — Combine PDFs | Fileora</title>
-        <meta name="description" content="Merge multiple PDF files into one free. Drag to reorder. Files never leave your browser. No signup." />
+        <title>Free PDF Merger Online — Combine PDF Files Instantly | Fileora</title>
+        <meta name="description" content="Merge multiple PDF files into one document for free. Drag to reorder pages and combine PDFs locally in your browser. 100% private with no signups." />
         <link rel="canonical" href="https://fileora.tech/merge-pdf" data-rh="true" />
-        <meta property="og:title" content="Free PDF Merger Online — Combine PDFs | Fileora" />
-        <meta property="og:description" content="Merge multiple PDF files into one free. Drag to reorder. Files never leave your browser. No signup." />
-        <meta property="og:url" content="https://fileora.tech/merge-pdf" />
+
+        {/* Open Graph */}
+        <meta property="og:site_name" content="Fileora" />
         <meta property="og:type" content="website" />
+        <meta property="og:url" content="https://fileora.tech/merge-pdf" />
+        <meta property="og:title" content="Free PDF Merger Online — Combine PDF Files Instantly | Fileora" />
+        <meta property="og:description" content="Merge multiple PDF files into one document for free. Drag to reorder pages and combine PDFs locally in your browser. 100% private with no signups." />
         <meta property="og:image" content="https://fileora.tech/og-image.png" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta property="og:image:type" content="image/png" />
+        <meta property="og:image:alt" content="Fileora - Free Online Privacy-First File Tools" />
+
+        {/* Twitter */}
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:site" content="@fileora_tech" />
         <meta name="twitter:creator" content="@fileora_tech" />
-        <meta name="twitter:title" content="Free PDF Merger Online — Combine PDFs | Fileora" />
-        <meta name="twitter:description" content="Merge multiple PDF files into one free. Drag to reorder. Files never leave your browser. No signup." />
+        <meta name="twitter:title" content="Free PDF Merger Online — Combine PDF Files Instantly | Fileora" />
+        <meta name="twitter:description" content="Merge multiple PDF files into one document for free. Drag to reorder pages and combine PDFs locally in your browser. 100% private with no signups." />
         <meta name="twitter:image" content="https://fileora.tech/og-image.png" />
+        <meta name="twitter:image:alt" content="Fileora - Free Online Privacy-First File Tools" />
         <script type="application/ld+json">{JSON.stringify(appSchema)}</script>
         <script type="application/ld+json">{JSON.stringify(faqSchema)}</script>
       </Helmet>
