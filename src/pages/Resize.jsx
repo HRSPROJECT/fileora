@@ -34,19 +34,29 @@ export default function Resize() {
       <Navbar />
       <Helmet>
         <title>Free Image Resizer Online — Resize JPG PNG WebP | Fileora</title>
-        <meta name="description" content="Resize images online for free. Custom dimensions or WhatsApp, Instagram, passport photo presets. No signup, browser-based." />
+        <meta name="description" content="Resize images online for free. Scale JPG, PNG, and WebP photos by percentage or custom dimensions. Fast client-side image resizer with zero quality loss." />
         <link rel="canonical" href="https://fileora.tech/resize" data-rh="true" />
-        <meta property="og:title" content="Free Image Resizer Online — Resize JPG PNG WebP | Fileora" />
-        <meta property="og:description" content="Resize images online for free. Custom dimensions or WhatsApp, Instagram, passport photo presets. No signup, browser-based." />
-        <meta property="og:url" content="https://fileora.tech/resize" />
+
+        {/* Open Graph */}
+        <meta property="og:site_name" content="Fileora" />
         <meta property="og:type" content="website" />
+        <meta property="og:url" content="https://fileora.tech/resize" />
+        <meta property="og:title" content="Free Image Resizer Online — Resize JPG PNG WebP | Fileora" />
+        <meta property="og:description" content="Resize images online for free. Scale JPG, PNG, and WebP photos by percentage or custom dimensions. Fast client-side image resizer with zero quality loss." />
         <meta property="og:image" content="https://fileora.tech/og-image.png" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta property="og:image:type" content="image/png" />
+        <meta property="og:image:alt" content="Fileora - Free Online Privacy-First File Tools" />
+
+        {/* Twitter */}
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:site" content="@fileora_tech" />
         <meta name="twitter:creator" content="@fileora_tech" />
         <meta name="twitter:title" content="Free Image Resizer Online — Resize JPG PNG WebP | Fileora" />
-        <meta name="twitter:description" content="Resize images online for free. Custom dimensions or WhatsApp, Instagram, passport photo presets. No signup, browser-based." />
+        <meta name="twitter:description" content="Resize images online for free. Scale JPG, PNG, and WebP photos by percentage or custom dimensions. Fast client-side image resizer with zero quality loss." />
         <meta name="twitter:image" content="https://fileora.tech/og-image.png" />
+        <meta name="twitter:image:alt" content="Fileora - Free Online Privacy-First File Tools" />
         <script type="application/ld+json">{JSON.stringify(appSchema)}</script>
         <script type="application/ld+json">{JSON.stringify(faqSchema)}</script>
       </Helmet>

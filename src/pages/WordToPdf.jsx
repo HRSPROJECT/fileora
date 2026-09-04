@@ -356,20 +356,31 @@ export default function WordToPdf() {
       <Navbar />
       <Helmet>
         <title>Convert Word to PDF Online - Free & Private | Fileora</title>
-        <meta name="description" content="Convert Word DOCX files containing mathematical equations, chemical formulas, and tables to PDF online. Pure client-side privacy." />
+        <meta name="description" content="Convert Word DOCX files containing mathematical equations, chemical formulas, and tables to PDF online. Pure client-side privacy with no uploads." />
         <link rel="canonical" href="https://fileora.tech/word-to-pdf" data-rh="true" />
-        <meta property="og:title" content="Convert Word to PDF Online - Free & Private | Fileora" />
-        <meta property="og:description" content="Convert Word DOCX files containing mathematical equations, chemical formulas, and tables to PDF online. Pure client-side privacy." />
-        <meta property="og:url" content="https://fileora.tech/word-to-pdf" />
+
+        {/* Open Graph */}
+        <meta property="og:site_name" content="Fileora" />
         <meta property="og:type" content="website" />
-        <script type="application/ld+json">{JSON.stringify(appSchema)}</script>
-        <script type="application/ld+json">{JSON.stringify(faqSchema)}</script>
+        <meta property="og:url" content="https://fileora.tech/word-to-pdf" />
+        <meta property="og:title" content="Convert Word to PDF Online - Free & Private | Fileora" />
+        <meta property="og:description" content="Convert Word DOCX files containing mathematical equations, chemical formulas, and tables to PDF online. Pure client-side privacy with no uploads." />
+        <meta property="og:image" content="https://fileora.tech/og-image.png" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta property="og:image:type" content="image/png" />
+        <meta property="og:image:alt" content="Fileora - Free Online Privacy-First File Tools" />
+
+        {/* Twitter */}
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:site" content="@fileora_tech" />
         <meta name="twitter:creator" content="@fileora_tech" />
-        <meta name="twitter:title" content="DOCX Render Sandbox" />
-        <meta name="twitter:description" content="Convert Word DOCX files containing mathematical equations, chemical formulas, and tables to PDF online. Pure client-side privacy." />
+        <meta name="twitter:title" content="Convert Word to PDF Online - Free & Private | Fileora" />
+        <meta name="twitter:description" content="Convert Word DOCX files containing mathematical equations, chemical formulas, and tables to PDF online. Pure client-side privacy with no uploads." />
         <meta name="twitter:image" content="https://fileora.tech/og-image.png" />
+        <meta name="twitter:image:alt" content="Fileora - Free Online Privacy-First File Tools" />
+        <script type="application/ld+json">{JSON.stringify(appSchema)}</script>
+        <script type="application/ld+json">{JSON.stringify(faqSchema)}</script>
       </Helmet>
 
       <main className="tool-main">
@@ -382,7 +393,7 @@ export default function WordToPdf() {
         {processing && progressText && (
           <div className="container" style={{ maxWidth: '640px', padding: '3rem 1.5rem', background: 'var(--bg-secondary)', borderRadius: '12px', border: '1px solid var(--border-color)', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px', marginBottom: '32px' }}>
             <div className="loading-spinner" />
-            <h3 style={{ color: 'var(--text-primary)', fontSize: '1.2rem', fontWeight: 600 }}>{progressText}</h3>
+            <div style={{ color: 'var(--text-primary)', fontSize: '1.2rem', fontWeight: 600 }}>{progressText}</div>
             <div style={{ width: '100%', maxWidth: '300px', height: '6px', background: 'var(--bg-primary)', borderRadius: '3px', overflow: 'hidden', margin: '8px auto' }}>
               <div style={{ width: `${progressPercent}%`, height: '100%', background: 'var(--accent-primary)', transition: 'width 0.2s' }} />
             </div>
@@ -426,9 +437,9 @@ export default function WordToPdf() {
 
                 <div style={{ textAlign: 'center', padding: '0.5rem 0' }}>
                   <FileText size={42} style={{ color: 'var(--accent-primary)', marginBottom: '8px' }} />
-                  <h4 style={{ fontSize: '1.1rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', wordBreak: 'break-all', overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
+                  <div style={{ fontSize: '1.1rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', wordBreak: 'break-all', overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
                     {file.name}
-                  </h4>
+                  </div>
                   <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Size: {formatBytes(file.size)}</p>
                 </div>
 

@@ -160,7 +160,7 @@ export default function Navbar() {
 
           <a
             className="nav-link"
-            href="https://github.com/HRSPROJECT/image-compressor"
+            href="https://github.com/HRSPROJECT/fileora"
             target="_blank"
             rel="noreferrer"
           >
@@ -230,7 +230,7 @@ export default function Navbar() {
             ))}
           </div>
 
-          <a href="https://github.com/HRSPROJECT/image-compressor" target="_blank" rel="noreferrer" onClick={close} className="mobile-github-link">
+          <a href="https://github.com/HRSPROJECT/fileora" target="_blank" rel="noreferrer" onClick={close} className="mobile-github-link">
             GitHub / Open Source
           </a>
           <a href="https://www.producthunt.com/products/fileora-free-online-file-tools" target="_blank" rel="noopener noreferrer" onClick={close} className="mobile-ph-link">

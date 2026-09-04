@@ -70,17 +70,27 @@ export default function CamscannerAlternative() {
         <title>Best Free CamScanner Alternative: 100% Secure & Online | Fileora</title>
         <meta name="description" content="Looking for a secure CamScanner alternative? Scan documents securely in your browser with Fileora. Absolute privacy, automatic cropping, no watermarks." />
         <link rel="canonical" href="https://fileora.tech/alternative/camscanner" data-rh="true" />
-        <meta property="og:title" content="Best Free CamScanner Alternative: 100% Secure & Online | Fileora" />
-        <meta property="og:description" content="Protect your personal data. Convert physical documents to optimized PDF scans directly in your browser. Automatic crop borders, perspective grids, no watermarks." />
-        <meta property="og:url" content="https://fileora.tech/alternative/camscanner" />
+
+        {/* Open Graph */}
+        <meta property="og:site_name" content="Fileora" />
         <meta property="og:type" content="website" />
+        <meta property="og:url" content="https://fileora.tech/alternative/camscanner" />
+        <meta property="og:title" content="Best Free CamScanner Alternative: 100% Secure & Online | Fileora" />
+        <meta property="og:description" content="Looking for a secure CamScanner alternative? Scan documents securely in your browser with Fileora. Absolute privacy, automatic cropping, no watermarks." />
         <meta property="og:image" content="https://fileora.tech/og-image.png" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta property="og:image:type" content="image/png" />
+        <meta property="og:image:alt" content="Fileora - Free Online Privacy-First File Tools" />
+
+        {/* Twitter */}
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:site" content="@fileora_tech" />
         <meta name="twitter:creator" content="@fileora_tech" />
         <meta name="twitter:title" content="Best Free CamScanner Alternative: 100% Secure & Online | Fileora" />
         <meta name="twitter:description" content="Looking for a secure CamScanner alternative? Scan documents securely in your browser with Fileora. Absolute privacy, automatic cropping, no watermarks." />
         <meta name="twitter:image" content="https://fileora.tech/og-image.png" />
+        <meta name="twitter:image:alt" content="Fileora - Free Online Privacy-First File Tools" />
         <script type="application/ld+json">{JSON.stringify(appSchema)}</script>
         <script type="application/ld+json">{JSON.stringify(faqSchema)}</script>
       </Helmet>

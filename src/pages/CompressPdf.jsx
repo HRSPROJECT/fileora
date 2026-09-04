@@ -133,17 +133,27 @@ export default function CompressPdf() {
         <title>Free PDF Compressor Online — Shrink PDF File Size | Fileora</title>
         <meta name="description" content="Compress PDF files for free online. Target exact sizes like 100KB, 200KB, or 500KB. Safe, browser-based local compression with zero loss in visual quality." />
         <link rel="canonical" href="https://fileora.tech/compress-pdf" data-rh="true" />
+
+        {/* Open Graph */}
+        <meta property="og:site_name" content="Fileora" />
+        <meta property="og:type" content="website" />
+        <meta property="og:url" content="https://fileora.tech/compress-pdf" />
         <meta property="og:title" content="Free PDF Compressor Online — Shrink PDF File Size | Fileora" />
         <meta property="og:description" content="Compress PDF files for free online. Target exact sizes like 100KB, 200KB, or 500KB. Safe, browser-based local compression with zero loss in visual quality." />
-        <meta property="og:url" content="https://fileora.tech/compress-pdf" />
-        <meta property="og:type" content="website" />
         <meta property="og:image" content="https://fileora.tech/og-image.png" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta property="og:image:type" content="image/png" />
+        <meta property="og:image:alt" content="Fileora - Free Online Privacy-First File Tools" />
+
+        {/* Twitter */}
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:site" content="@fileora_tech" />
         <meta name="twitter:creator" content="@fileora_tech" />
         <meta name="twitter:title" content="Free PDF Compressor Online — Shrink PDF File Size | Fileora" />
         <meta name="twitter:description" content="Compress PDF files for free online. Target exact sizes like 100KB, 200KB, or 500KB. Safe, browser-based local compression with zero loss in visual quality." />
         <meta name="twitter:image" content="https://fileora.tech/og-image.png" />
+        <meta name="twitter:image:alt" content="Fileora - Free Online Privacy-First File Tools" />
         <script type="application/ld+json">{JSON.stringify(appSchema)}</script>
         <script type="application/ld+json">{JSON.stringify(faqSchema)}</script>
       </Helmet>
@@ -202,7 +212,7 @@ export default function CompressPdf() {
               </div>
 
               <div>
-                <h3 style={{ fontSize: '1.1rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px' }}>{file.name}</h3>
+                <div style={{ fontSize: '1.1rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px' }}>{file.name}</div>
                 <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Pages: {pageCount} · Original Size: {formatBytes(file.size)}</p>
               </div>
 

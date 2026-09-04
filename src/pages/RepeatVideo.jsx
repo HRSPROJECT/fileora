@@ -125,20 +125,30 @@ export default function RepeatVideo() {
     <div className="app-shell">
       <Navbar />
       <Helmet>
-        <title>Loop &amp; Repeat Video Online — Free &amp; Offline | Fileora</title>
+        <title>Loop & Repeat Video Online — Free & Offline | Fileora</title>
         <meta name="description" content="Repeat and loop video files online for free. Combine multiple loops of the same video into a single MP4 locally inside your browser with 100% privacy." />
         <link rel="canonical" href="https://fileora.tech/repeat-video" data-rh="true" />
-        <meta property="og:title" content="Loop &amp; Repeat Video Online — Free &amp; Offline | Fileora" />
-        <meta property="og:description" content="Repeat and loop video files online for free. Combine multiple loops of the same video into a single MP4 locally inside your browser with 100% privacy." />
-        <meta property="og:url" content="https://fileora.tech/repeat-video" />
+
+        {/* Open Graph */}
+        <meta property="og:site_name" content="Fileora" />
         <meta property="og:type" content="website" />
+        <meta property="og:url" content="https://fileora.tech/repeat-video" />
+        <meta property="og:title" content="Loop & Repeat Video Online — Free & Offline | Fileora" />
+        <meta property="og:description" content="Repeat and loop video files online for free. Combine multiple loops of the same video into a single MP4 locally inside your browser with 100% privacy." />
         <meta property="og:image" content="https://fileora.tech/og-image.png" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta property="og:image:type" content="image/png" />
+        <meta property="og:image:alt" content="Fileora - Free Online Privacy-First File Tools" />
+
+        {/* Twitter */}
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:site" content="@fileora_tech" />
         <meta name="twitter:creator" content="@fileora_tech" />
-        <meta name="twitter:title" content="Loop &amp; Repeat Video Online — Free &amp; Offline | Fileora" />
+        <meta name="twitter:title" content="Loop & Repeat Video Online — Free & Offline | Fileora" />
         <meta name="twitter:description" content="Repeat and loop video files online for free. Combine multiple loops of the same video into a single MP4 locally inside your browser with 100% privacy." />
         <meta name="twitter:image" content="https://fileora.tech/og-image.png" />
+        <meta name="twitter:image:alt" content="Fileora - Free Online Privacy-First File Tools" />
       </Helmet>
 
       <main className="tool-main">
@@ -161,7 +171,7 @@ export default function RepeatVideo() {
             <div className="card" style={{ padding: '3rem 2rem', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1.5rem' }}>
               <div className="loading-spinner" style={{ width: '40px', height: '40px' }} />
               <div>
-                <h3 style={{ fontSize: '1.25rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.5rem' }}>{progressMsg}</h3>
+                <div style={{ fontSize: '1.25rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.5rem' }}>{progressMsg}</div>
                 <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Stitching video repetitions client-side... keep this tab active.</p>
               </div>
               {progressPercent > 0 && (
@@ -193,7 +203,7 @@ export default function RepeatVideo() {
 
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
                 <div>
-                  <h3 style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--text-primary)' }}>{file.name.replace(/\.[^/.]+$/, '')}-repeated.mp4</h3>
+                  <div style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--text-primary)' }}>{file.name.replace(/\.[^/.]+$/, '')}-repeated.mp4</div>
                   <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Size: {formatBytes(resultSize)} · Loops: {repeats}x</p>
                 </div>
                 <div style={{ display: 'flex', gap: '12px' }}>

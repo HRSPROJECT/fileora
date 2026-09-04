@@ -348,17 +348,27 @@ export default function WatermarkPdf() {
         <title>Add Watermark to PDF Online - Free & Private | Fileora</title>
         <meta name="description" content="Add text or image watermarks to PDF files online for free. Custom placement, opacity, rotation, colors, and sizing. Fast client-side stamp technology." />
         <link rel="canonical" href="https://fileora.tech/watermark-pdf" data-rh="true" />
+
+        {/* Open Graph */}
+        <meta property="og:site_name" content="Fileora" />
+        <meta property="og:type" content="website" />
+        <meta property="og:url" content="https://fileora.tech/watermark-pdf" />
         <meta property="og:title" content="Add Watermark to PDF Online - Free & Private | Fileora" />
         <meta property="og:description" content="Add text or image watermarks to PDF files online for free. Custom placement, opacity, rotation, colors, and sizing. Fast client-side stamp technology." />
-        <meta property="og:url" content="https://fileora.tech/watermark-pdf" />
-        <meta property="og:type" content="website" />
         <meta property="og:image" content="https://fileora.tech/og-image.png" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta property="og:image:type" content="image/png" />
+        <meta property="og:image:alt" content="Fileora - Free Online Privacy-First File Tools" />
+
+        {/* Twitter */}
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:site" content="@fileora_tech" />
         <meta name="twitter:creator" content="@fileora_tech" />
         <meta name="twitter:title" content="Add Watermark to PDF Online - Free & Private | Fileora" />
         <meta name="twitter:description" content="Add text or image watermarks to PDF files online for free. Custom placement, opacity, rotation, colors, and sizing. Fast client-side stamp technology." />
         <meta name="twitter:image" content="https://fileora.tech/og-image.png" />
+        <meta name="twitter:image:alt" content="Fileora - Free Online Privacy-First File Tools" />
         <script type="application/ld+json">{JSON.stringify(appSchema)}</script>
         <script type="application/ld+json">{JSON.stringify(faqSchema)}</script>
       </Helmet>
@@ -373,7 +383,7 @@ export default function WatermarkPdf() {
         {processing && progressText && !previewPageUrl && (
           <div className="container" style={{ maxWidth: '640px', padding: '3rem 1.5rem', background: 'var(--bg-secondary)', borderRadius: '12px', border: '1px solid var(--border-color)', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px', marginBottom: '32px' }}>
             <div className="loading-spinner" />
-            <h3 style={{ color: 'var(--text-primary)', fontSize: '1.2rem', fontWeight: 600 }}>{progressText}</h3>
+            <div style={{ color: 'var(--text-primary)', fontSize: '1.2rem', fontWeight: 600 }}>{progressText}</div>
             <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Operating inside sandbox memory...</span>
           </div>
         )}
@@ -467,9 +477,9 @@ export default function WatermarkPdf() {
               </div>
 
               <div>
-                <h3 style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <div style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   Watermark Settings
-                </h3>
+                </div>
                 <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>File: {file.name}</p>
               </div>
 

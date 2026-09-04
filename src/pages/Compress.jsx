@@ -61,19 +61,29 @@ export default function Compress() {
       <Navbar />
       <Helmet>
         <title>Free Image Compressor Online — JPEG PNG WebP | Fileora</title>
-        <meta name="description" content="Compress JPEG, PNG, WebP and AVIF images online for free. Reduce file size up to 90% without losing quality. No signup, browser-based." />
+        <meta name="description" content="Compress JPEG, PNG, WebP and AVIF images online for free. Reduce image file sizes up to 90% without losing quality. Fast, browser-based, no signup." />
         <link rel="canonical" href="https://fileora.tech/compress" data-rh="true" />
-        <meta property="og:title" content="Free Image Compressor Online — JPEG PNG WebP | Fileora" />
-        <meta property="og:description" content="Compress JPEG, PNG, WebP and AVIF images online for free. Reduce file size up to 90% without losing quality. No signup, browser-based." />
-        <meta property="og:url" content="https://fileora.tech/compress" />
+
+        {/* Open Graph */}
+        <meta property="og:site_name" content="Fileora" />
         <meta property="og:type" content="website" />
+        <meta property="og:url" content="https://fileora.tech/compress" />
+        <meta property="og:title" content="Free Image Compressor Online — JPEG PNG WebP | Fileora" />
+        <meta property="og:description" content="Compress JPEG, PNG, WebP and AVIF images online for free. Reduce image file sizes up to 90% without losing quality. Fast, browser-based, no signup." />
         <meta property="og:image" content="https://fileora.tech/og-image.png" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta property="og:image:type" content="image/png" />
+        <meta property="og:image:alt" content="Fileora - Free Online Privacy-First File Tools" />
+
+        {/* Twitter */}
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:site" content="@fileora_tech" />
         <meta name="twitter:creator" content="@fileora_tech" />
         <meta name="twitter:title" content="Free Image Compressor Online — JPEG PNG WebP | Fileora" />
-        <meta name="twitter:description" content="Compress JPEG, PNG, WebP and AVIF images online for free. Reduce file size up to 90% without losing quality. No signup, browser-based." />
+        <meta name="twitter:description" content="Compress JPEG, PNG, WebP and AVIF images online for free. Reduce image file sizes up to 90% without losing quality. Fast, browser-based, no signup." />
         <meta name="twitter:image" content="https://fileora.tech/og-image.png" />
+        <meta name="twitter:image:alt" content="Fileora - Free Online Privacy-First File Tools" />
         <script type="application/ld+json">{JSON.stringify(appSchema)}</script>
         <script type="application/ld+json">{JSON.stringify(faqSchema)}</script>
       </Helmet>

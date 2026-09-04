@@ -102,20 +102,30 @@ export default function MovToMp3() {
     <div className="app-shell">
       <Navbar />
       <Helmet>
-        <title>Extract MOV to MP3 Online — Free &amp; Offline | Fileora</title>
+        <title>Extract MOV to MP3 Online — Free & Offline | Fileora</title>
         <meta name="description" content="Extract audio tracks from Apple QuickTime MOV videos to universal high-quality MP3 format. 100% offline, private client-side audio extraction in your browser." />
         <link rel="canonical" href="https://fileora.tech/mov-to-mp3" data-rh="true" />
-        <meta property="og:title" content="Extract MOV to MP3 Online — Free &amp; Offline | Fileora" />
-        <meta property="og:description" content="Extract audio tracks from Apple QuickTime MOV videos to universal high-quality MP3 format. 100% offline, private client-side audio extraction in your browser." />
-        <meta property="og:url" content="https://fileora.tech/mov-to-mp3" />
+
+        {/* Open Graph */}
+        <meta property="og:site_name" content="Fileora" />
         <meta property="og:type" content="website" />
+        <meta property="og:url" content="https://fileora.tech/mov-to-mp3" />
+        <meta property="og:title" content="Extract MOV to MP3 Online — Free & Offline | Fileora" />
+        <meta property="og:description" content="Extract audio tracks from Apple QuickTime MOV videos to universal high-quality MP3 format. 100% offline, private client-side audio extraction in your browser." />
         <meta property="og:image" content="https://fileora.tech/og-image.png" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta property="og:image:type" content="image/png" />
+        <meta property="og:image:alt" content="Fileora - Free Online Privacy-First File Tools" />
+
+        {/* Twitter */}
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:site" content="@fileora_tech" />
         <meta name="twitter:creator" content="@fileora_tech" />
-        <meta name="twitter:title" content="Extract MOV to MP3 Online — Free &amp; Offline | Fileora" />
+        <meta name="twitter:title" content="Extract MOV to MP3 Online — Free & Offline | Fileora" />
         <meta name="twitter:description" content="Extract audio tracks from Apple QuickTime MOV videos to universal high-quality MP3 format. 100% offline, private client-side audio extraction in your browser." />
         <meta name="twitter:image" content="https://fileora.tech/og-image.png" />
+        <meta name="twitter:image:alt" content="Fileora - Free Online Privacy-First File Tools" />
       </Helmet>
 
       <main className="tool-main">
@@ -138,7 +148,7 @@ export default function MovToMp3() {
             <div className="card" style={{ padding: '3rem 2rem', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1.5rem' }}>
               <div className="loading-spinner" style={{ width: '40px', height: '40px' }} />
               <div>
-                <h3 style={{ fontSize: '1.25rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.5rem' }}>{progressMsg}</h3>
+                <div style={{ fontSize: '1.25rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.5rem' }}>{progressMsg}</div>
                 <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Extracting audio track client-side... keep this tab active.</p>
               </div>
               {progressPercent > 0 && (
@@ -171,7 +181,7 @@ export default function MovToMp3() {
 
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
                 <div>
-                  <h3 style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--text-primary)' }}>{file.name.replace(/\.[^/.]+$/, '')}.mp3</h3>
+                  <div style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--text-primary)' }}>{file.name.replace(/\.[^/.]+$/, '')}.mp3</div>
                   <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Size: {formatBytes(resultSize)} · Format: MP3 ({bitrate}kbps)</p>
                 </div>
                 <div style={{ display: 'flex', gap: '12px' }}>

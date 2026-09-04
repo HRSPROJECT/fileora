@@ -81,19 +81,29 @@ export default function Home() {
     <div className="app-shell">
       <Helmet>
         <title>Fileora - Browser Tools for PDF, Video, JPG, PNG Files</title>
-        <meta name="description" content="Free private browser tools by Fileora. Convert &amp; compress PDF, JPG, PNG images or edit MP4, MOV, WebM video files locally in your browser without uploading." />
+        <meta name="description" content="Free private browser tools by Fileora. Convert & compress PDF, JPG, PNG images or edit MP4, MOV, WebM video files locally in your browser without uploading." />
         <link rel="canonical" href="https://fileora.tech/" data-rh="true" />
-        <meta property="og:title" content="Fileora - Browser Tools for PDF, Video, JPG, PNG Files" />
-        <meta property="og:description" content="Free private browser tools by Fileora. Convert &amp; compress PDF, JPG, PNG images or edit MP4, MOV, WebM video files locally in your browser without uploading." />
-        <meta property="og:url" content="https://fileora.tech/" />
+
+        {/* Open Graph */}
+        <meta property="og:site_name" content="Fileora" />
         <meta property="og:type" content="website" />
+        <meta property="og:url" content="https://fileora.tech/" />
+        <meta property="og:title" content="Fileora - Browser Tools for PDF, Video, JPG, PNG Files" />
+        <meta property="og:description" content="Free private browser tools by Fileora. Convert & compress PDF, JPG, PNG images or edit MP4, MOV, WebM video files locally in your browser without uploading." />
         <meta property="og:image" content="https://fileora.tech/og-image.png" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta property="og:image:type" content="image/png" />
+        <meta property="og:image:alt" content="Fileora - Free Online Privacy-First File Tools" />
+
+        {/* Twitter */}
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:site" content="@fileora_tech" />
         <meta name="twitter:creator" content="@fileora_tech" />
         <meta name="twitter:title" content="Fileora - Browser Tools for PDF, Video, JPG, PNG Files" />
-        <meta name="twitter:description" content="Free private browser tools by Fileora. Convert &amp; compress PDF, JPG, PNG images or edit MP4, MOV, WebM video files locally in your browser without uploading." />
+        <meta name="twitter:description" content="Free private browser tools by Fileora. Convert & compress PDF, JPG, PNG images or edit MP4, MOV, WebM video files locally in your browser without uploading." />
         <meta name="twitter:image" content="https://fileora.tech/og-image.png" />
+        <meta name="twitter:image:alt" content="Fileora - Free Online Privacy-First File Tools" />
         <script type="application/ld+json">{JSON.stringify(organizationSchema)}</script>
         <script type="application/ld+json">{JSON.stringify(websiteSchema)}</script>
         <script type="application/ld+json">{JSON.stringify(softwareSchema)}</script>

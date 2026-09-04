@@ -9,127 +9,245 @@ const __dirname = path.dirname(__filename);
 
 const PORT = 54321;
 const DIST_DIR = path.join(__dirname, '../dist');
+const PAGES_DIR = path.join(__dirname, '../src/pages');
+const COMPONENTS_DIR = path.join(__dirname, '../src/components');
 
-const routes = [
-  '/',
-  '/compress',
-  '/resize',
-  '/convert',
-  '/image-to-pdf',
-  '/png-to-pdf',
-  '/merge-pdf',
-  '/compress-pdf',
-  '/split-pdf',
-  '/unlock-pdf',
-  '/resize-pdf',
-  '/crop-pdf',
-  '/pdf-to-jpg',
-  '/heic-to-jpg',
-  '/jpg-to-pdf',
-  '/rotate-pdf',
-  '/watermark-pdf',
-  '/number-pdf',
-  '/passport-photo',
-  '/protect-pdf',
-  '/sign-pdf',
-  '/pdf-to-word',
-  '/word-to-pdf',
-  '/scanner',
-  '/share',
-  '/mov-to-mp4',
-  '/compress-video',
-  '/mp4-to-mp3',
-  '/trim-video',
-  '/merge-video',
-  '/mov-to-mp3',
-  '/repeat-video',
-  '/alternative/ilovepdf',
-  '/alternative/smallpdf',
-  '/alternative/camscanner',
-  '/404'
-];
+const routeFileMap = {
+  '/': 'Home.jsx',
+  '/compress': 'Compress.jsx',
+  '/resize': 'Resize.jsx',
+  '/convert': 'Convert.jsx',
+  '/image-to-pdf': 'ImageToPdf.jsx',
+  '/png-to-pdf': 'PngToPdf.jsx',
+  '/merge-pdf': 'MergePdf.jsx',
+  '/compress-pdf': 'CompressPdf.jsx',
+  '/split-pdf': 'SplitPdf.jsx',
+  '/unlock-pdf': 'UnlockPdf.jsx',
+  '/resize-pdf': 'ResizePdf.jsx',
+  '/crop-pdf': 'CropPdf.jsx',
+  '/pdf-to-jpg': 'PdfToJpg.jsx',
+  '/heic-to-jpg': 'HeicToJpg.jsx',
+  '/jpg-to-pdf': 'JpgToPdf.jsx',
+  '/rotate-pdf': 'RotatePdf.jsx',
+  '/watermark-pdf': 'WatermarkPdf.jsx',
+  '/number-pdf': 'NumberPdf.jsx',
+  '/passport-photo': 'PassportPhoto.jsx',
+  '/protect-pdf': 'ProtectPdf.jsx',
+  '/sign-pdf': 'SignPdf.jsx',
+  '/pdf-to-word': 'PdfToWord.jsx',
+  '/word-to-pdf': 'WordToPdf.jsx',
+  '/scanner': 'Scanner.jsx',
+  '/share': 'Share.jsx',
+  '/mov-to-mp4': 'MovToMp4.jsx',
+  '/compress-video': 'CompressVideo.jsx',
+  '/mp4-to-mp3': 'Mp4ToMp3.jsx',
+  '/trim-video': 'TrimVideo.jsx',
+  '/merge-video': 'MergeVideo.jsx',
+  '/mov-to-mp3': 'MovToMp3.jsx',
+  '/repeat-video': 'RepeatVideo.jsx',
+  '/alternative/ilovepdf': 'IlovepdfAlternative.jsx',
+  '/alternative/smallpdf': 'SmallpdfAlternative.jsx',
+  '/alternative/camscanner': 'CamscannerAlternative.jsx',
+  '/404': 'NotFound.jsx'
+};
 
-async function prerender() {
+const routes = Object.keys(routeFileMap);
+
+function extractHeadTags(jsxContent) {
+  const helmetMatch = jsxContent.match(/<Helmet>([\s\S]*?)<\/Helmet>/);
+  if (!helmetMatch) return '';
+
+  const inner = helmetMatch[1];
+  const tags = [];
+
+  // Title
+  const titleM = inner.match(/<title>(.*?)<\/title>/s);
+  if (titleM) {
+    tags.push(`<title>${titleM[1].trim()}</title>`);
+  }
+
+  // Meta tags
+  const metaRegex = /<meta\s+([^>]+?)\/>/gi;
+  let match;
+  while ((match = metaRegex.exec(inner)) !== null) {
+    tags.push(`<meta ${match[1].trim()} />`);
+  }
+
+  // Canonical link
+  const linkRegex = /<link\s+([^>]+?)\/>/gi;
+  while ((match = linkRegex.exec(inner)) !== null) {
+    tags.push(`<link ${match[1].trim()} />`);
+  }
+
+  // JSON-LD scripts
+  if (jsxContent.includes('application/ld+json')) {
+    const schemaMatches = jsxContent.matchAll(/const\s+(appSchema|faqSchema)\s*=\s*(\{[\s\S]*?\n\s*\})/g);
+    for (const sm of schemaMatches) {
+      try {
+        const schemaObj = Function(`"use strict"; return (${sm[2]});`)();
+        tags.push(`<script type="application/ld+json">${JSON.stringify(schemaObj)}</script>`);
+      } catch {
+        // Fallback
+      }
+    }
+  }
+
+  // Style tags
+  const styleRegex = /<style>([\s\S]*?)<\/style>/gi;
+  while ((match = styleRegex.exec(inner)) !== null) {
+    tags.push(`<style>${match[1].trim()}</style>`);
+  }
+
+  return tags.join('\n    ');
+}
+
+function extractHeadingsOutline(jsxContent, route) {
+  let combinedJsx = jsxContent;
+  if (route === '/') {
+    const heroPath = path.join(COMPONENTS_DIR, 'home/HeroSection.jsx');
+    if (fs.existsSync(heroPath)) {
+      combinedJsx = fs.readFileSync(heroPath, 'utf8') + '\n' + jsxContent;
+    }
+  }
+
+  const headingMatches = combinedJsx.matchAll(/<(h[1-3])[^>]*>([\s\S]*?)<\/\1>/gi);
+  const headings = [];
+  for (const m of headingMatches) {
+    const tag = m[1];
+    const text = m[2].replace(/<[^>]*>/g, '').replace(/\{[^}]*\}/g, '').trim();
+    if (text) {
+      headings.push(`<${tag}>${text}</${tag}>`);
+    }
+  }
+  return headings.join('\n        ');
+}
+
+function staticPrerender() {
+  console.log('Running static meta & SEO pre-render generation...');
+  const templateHtml = fs.readFileSync(path.join(DIST_DIR, 'index.html'), 'utf8');
+
+  for (const route of routes) {
+    const pageFile = routeFileMap[route];
+    const pagePath = path.join(PAGES_DIR, pageFile);
+    let pageJsx = '';
+    if (fs.existsSync(pagePath)) {
+      pageJsx = fs.readFileSync(pagePath, 'utf8');
+    }
+
+    const routeHeadTags = pageJsx ? extractHeadTags(pageJsx) : '';
+    const headingsOutline = pageJsx ? extractHeadingsOutline(pageJsx, route) : '';
+
+    let html = templateHtml;
+
+    if (routeHeadTags) {
+      // Strip default tags
+      html = html.replace(/<title>[\s\S]*?<\/title>/gi, '');
+      html = html.replace(/<meta\s+name=["']description["'][\s\S]*?\/>/gi, '');
+      html = html.replace(/<link\s+rel=["']canonical["'][\s\S]*?\/>/gi, '');
+      html = html.replace(/<meta\s+property=["']og:[\s\S]*?\/>/gi, '');
+      html = html.replace(/<meta\s+name=["']twitter:[\s\S]*?\/>/gi, '');
+
+      // Inject route-specific tags
+      html = html.replace(
+        '<meta charset="UTF-8" />',
+        `<meta charset="UTF-8" />\n    ${routeHeadTags}`
+      );
+    }
+
+    // Inject semantic outline into #root without inline styles
+    if (headingsOutline) {
+      const crawlableContent = `\n      <div class="sr-only" aria-hidden="true">\n        ${headingsOutline}\n      </div>\n    `;
+      html = html.replace('<div id="root"></div>', `<div id="root">${crawlableContent}</div>`);
+    }
+
+    // Determine output target path in dist
+    let outputPath;
+    if (route === '/') {
+      outputPath = path.join(DIST_DIR, 'index.html');
+    } else {
+      const parentDir = path.dirname(path.join(DIST_DIR, route));
+      if (!fs.existsSync(parentDir)) {
+        fs.mkdirSync(parentDir, { recursive: true });
+      }
+      outputPath = path.join(DIST_DIR, `${route}.html`);
+    }
+
+    fs.writeFileSync(outputPath, html, 'utf8');
+    console.log(`✅ Successfully generated prerendered HTML for ${route} -> ${outputPath}`);
+  }
+}
+
+async function prerenderWithPuppeteer() {
   console.log('Starting pre-rendering server and browser...');
 
-  // 1. Backup the original clean index.html template and start a local server
   const TEMPLATE_PATH = path.join(DIST_DIR, 'index-template.html');
   fs.copyFileSync(path.join(DIST_DIR, 'index.html'), TEMPLATE_PATH);
 
   const app = express();
   app.use(express.static(DIST_DIR));
   
-  // Serve the clean index-template.html for all non-file routes so client-side routing works correctly
   app.use((req, res) => {
     res.sendFile(TEMPLATE_PATH);
   });
 
-  const server = app.listen(PORT, async () => {
-    console.log(`Local server started at http://localhost:${PORT}`);
+  return new Promise((resolve, reject) => {
+    const server = app.listen(PORT, async () => {
+      console.log(`Local server started at http://localhost:${PORT}`);
 
-    // 2. Launch Puppeteer
-    const browser = await puppeteer.launch({
-      headless: 'new',
-      args: ['--no-sandbox', '--disable-setuid-sandbox']
-    });
-    const page = await browser.newPage();
-
-    await page.evaluateOnNewDocument(() => {
-      localStorage.setItem('fileora-theme', 'dark');
-    });
-
-    for (const route of routes) {
-      console.log(`Prerendering route: ${route}`);
-      const url = `http://localhost:${PORT}${route}`;
-      
       try {
-        await page.goto(url, { waitUntil: 'networkidle0', timeout: 20000 });
-        
-        // Wait for lazy loaded route component spinner fallback to disappear
-        await page.waitForSelector('.loader-shell', { hidden: true, timeout: 10000 }).catch(() => {});
-        
-        // Wait an additional 800ms to allow React Helmet to flush tags to the DOM
-        await new Promise((resolve) => setTimeout(resolve, 800));
+        const browser = await puppeteer.launch({
+          headless: 'new',
+          args: ['--no-sandbox', '--disable-setuid-sandbox']
+        });
+        const page = await browser.newPage();
 
-        // Get the full HTML
-        const html = await page.content();
+        await page.evaluateOnNewDocument(() => {
+          localStorage.setItem('fileora-theme', 'dark');
+        });
 
-        // Determine output target path in dist
-        let outputPath;
-        if (route === '/') {
-          outputPath = path.join(DIST_DIR, 'index.html');
-        } else {
-          // If the route has subfolders (e.g. /alternative/ilovepdf), ensure parent folder exists
-          const parentDir = path.dirname(path.join(DIST_DIR, route));
-          if (!fs.existsSync(parentDir)) {
-            fs.mkdirSync(parentDir, { recursive: true });
+        for (const route of routes) {
+          console.log(`Prerendering route with browser: ${route}`);
+          const url = `http://localhost:${PORT}${route}`;
+          
+          try {
+            await page.goto(url, { waitUntil: 'networkidle0', timeout: 20000 });
+            await page.waitForSelector('.loader-shell', { hidden: true, timeout: 10000 }).catch(() => {});
+            await new Promise((r) => setTimeout(r, 800));
+
+            const html = await page.content();
+
+            let outputPath;
+            if (route === '/') {
+              outputPath = path.join(DIST_DIR, 'index.html');
+            } else {
+              const parentDir = path.dirname(path.join(DIST_DIR, route));
+              if (!fs.existsSync(parentDir)) {
+                fs.mkdirSync(parentDir, { recursive: true });
+              }
+              outputPath = path.join(DIST_DIR, `${route}.html`);
+            }
+
+            fs.writeFileSync(outputPath, html);
+            console.log(`✅ Successfully saved browser prerendered HTML: ${outputPath}`);
+          } catch (routeErr) {
+            console.error(`❌ Failed route ${route}:`, routeErr);
           }
-          outputPath = path.join(DIST_DIR, `${route}.html`);
         }
 
-        // Write the prerendered HTML file
-        fs.writeFileSync(outputPath, html);
-        console.log(`✅ Successfully saved prerendered HTML to: ${outputPath}`);
-      } catch (error) {
-        console.error(`❌ Failed to prerender route ${route}:`, error);
+        await browser.close();
+        server.close();
+        if (fs.existsSync(TEMPLATE_PATH)) {
+          fs.unlinkSync(TEMPLATE_PATH);
+        }
+        resolve(true);
+      } catch (browserErr) {
+        server.close();
+        if (fs.existsSync(TEMPLATE_PATH)) {
+          fs.unlinkSync(TEMPLATE_PATH);
+        }
+        reject(browserErr);
       }
-    }
-
-    await browser.close();
-    server.close();
-    if (fs.existsSync(TEMPLATE_PATH)) {
-      fs.unlinkSync(TEMPLATE_PATH);
-    }
-    
-    // 3. Dynamically compile production asset pre-cache list and write to dist/sw.js
-    try {
-      generateServiceWorker();
-    } catch (swErr) {
-      console.error('❌ Failed to generate production Service Worker pre-cache list:', swErr);
-    }
-
-    console.log('🎉 Prerendering completed successfully!');
-    process.exit(0);
+    });
   });
 }
 
@@ -144,7 +262,6 @@ function generateServiceWorker() {
     return;
   }
   
-  // Recursively find all files in dist/
   const getFilesRecursively = (dir) => {
     let results = [];
     const list = fs.readdirSync(dir);
@@ -162,14 +279,12 @@ function generateServiceWorker() {
   
   const allFiles = getFilesRecursively(DIST_DIR);
   
-  // Map files to root-relative URLs and filter them
   const assetsToCache = allFiles
     .map(file => {
       const relativePath = path.relative(DIST_DIR, file);
       return '/' + relativePath.replace(/\\/g, '/');
     })
     .filter(url => {
-      // Exclude service worker itself, cloudflare config files, and standard system garbage files
       const excludePatterns = [
         /^\/sw\.js$/,
         /^\/_headers$/,
@@ -181,17 +296,14 @@ function generateServiceWorker() {
       return !excludePatterns.some(pattern => pattern.test(url));
     });
     
-  // Let's add the root path '/' to ensure the main route is pre-cached explicitly
   if (!assetsToCache.includes('/')) {
     assetsToCache.unshift('/');
   }
   
   console.log(`Found ${assetsToCache.length} local production assets to pre-cache.`);
   
-  // Read sw.js template
   let swContent = fs.readFileSync(SW_TEMPLATE_PATH, 'utf-8');
   
-  // CDN assets that must be pre-cached (excluding fonts/analytics which the SW bypasses)
   const cdnAssets = [
     'https://unpkg.com/pdfjs-dist@5.7.284/build/pdf.worker.min.mjs',
     'https://unpkg.com/@ffmpeg/ffmpeg@0.11.6/dist/ffmpeg.min.js',
@@ -203,8 +315,6 @@ function generateServiceWorker() {
   ];
   
   const fullAssetsList = [...assetsToCache, ...cdnAssets];
-  
-  // Replace the ASSETS_TO_CACHE array in the template
   const assetsArrayString = JSON.stringify(fullAssetsList, null, 2);
   const regex = /const ASSETS_TO_CACHE = \[\s*[\s\S]*?\];/;
   
@@ -217,7 +327,23 @@ function generateServiceWorker() {
   }
 }
 
-prerender().catch(err => {
-  console.error('Fatal error during prerendering:', err);
-  process.exit(1);
-});
+async function main() {
+  try {
+    console.log('Attempting browser prerendering...');
+    await prerenderWithPuppeteer();
+  } catch (err) {
+    console.warn('Browser prerendering unavailable or failed, falling back to static meta generation:', err.message);
+    staticPrerender();
+  }
+
+  try {
+    generateServiceWorker();
+  } catch (swErr) {
+    console.error('❌ Failed to generate production Service Worker pre-cache list:', swErr);
+  }
+
+  console.log('🎉 Prerendering sweep finished successfully!');
+  process.exit(0);
+}
+
+main();

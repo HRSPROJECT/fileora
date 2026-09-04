@@ -86,7 +86,7 @@ export default function Footer() {
               State-of-the-art privacy-first browser tools. Compress, merge, scan, and convert documents locally without uploads.
             </p>
             <div className="footer-social-links">
-              <a href="https://github.com/HRSPROJECT/image-compressor" target="_blank" rel="noreferrer" className="footer-social-link">GitHub</a>
+              <a href="https://github.com/HRSPROJECT/fileora" target="_blank" rel="noreferrer" className="footer-social-link">GitHub</a>
               <span className="footer-social-divider">·</span>
               <a href="https://x.com/fileora_tech" target="_blank" rel="noreferrer" className="footer-social-link">Twitter / X</a>
             </div>
