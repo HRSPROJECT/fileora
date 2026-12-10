@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import JSZip from 'jszip'
 import {
   UploadCloud, X, ChevronRight, Minimize2, Merge, Scissors, FileImage,
   FileText, RotateCw, Lock, LockOpen, PenLine, Droplets, Hash, Crop,
@@ -7,9 +8,10 @@ import {
   Sparkles,
 } from 'lucide-react'
 import { useWorkflow } from '../../../context/WorkflowContext'
+import { useShare } from '../../../context/ShareContext'
 import { suggestTools } from '../../../utils/fileRouting'
 
-const FORMAT_CHIPS = ['PDF', 'JPG', 'PNG', 'HEIC', 'MP4', 'DOCX']
+const FORMAT_CHIPS = ['PDF', 'JPG', 'PNG', 'HEIC', 'MP4', 'DOCX', 'MP3', 'ZIP', 'ANY']
 
 const ICONS = {
   'compress-pdf': Minimize2,
@@ -54,10 +56,12 @@ const isEditableTarget = (el) =>
 export default function DropCard() {
   const navigate = useNavigate()
   const { startHandoff } = useWorkflow()
+  const { setFileToShare } = useShare()
   const inputRef = useRef(null)
   const [dragging, setDragging] = useState(false)
   const [status, setStatus] = useState('')
   const [pending, setPending] = useState(null)
+  const [preparingShare, setPreparingShare] = useState(false)
 
   const acceptFiles = (files) => {
     const list = Array.from(files || []).filter(Boolean)
@@ -68,7 +72,35 @@ export default function DropCard() {
     setPending(plan)
   }
 
-  const openTool = (option) => {
+  const openTool = async (option) => {
+    if (option.toolId === 'share') {
+      const files = pending.files
+      if (!files.length) return
+      setPreparingShare(true)
+      setStatus('Preparing P2P share…')
+      try {
+        let shareFile = files[0]
+        if (files.length > 1) {
+          const zip = new JSZip()
+          files.forEach((file, index) => {
+            zip.file(file.name || `file-${index + 1}`, file)
+          })
+          const blob = await zip.generateAsync({ type: 'blob' })
+          shareFile = new File([blob], 'fileora-files.zip', { type: 'application/zip' })
+        }
+        setFileToShare(shareFile)
+        setPending(null)
+        setStatus('')
+        navigate('/share')
+      } catch (err) {
+        console.error('[Drop] P2P share preparation failed:', err)
+        setStatus('Could not prepare those files for sharing. Please try again.')
+      } finally {
+        setPreparingShare(false)
+      }
+      return
+    }
+
     setStatus(`Opening ${option.label}…`)
     startHandoff({
       files: pending.files,
@@ -150,6 +182,7 @@ export default function DropCard() {
                   type="button"
                   className={`fx-suggest-item${index === 0 ? ' is-rec' : ''}`}
                   onClick={() => openTool(option)}
+                  disabled={preparingShare}
                 >
                   <span className="fx-suggest-ico"><Icon size={18} /></span>
                   <span className="fx-suggest-body">
@@ -181,7 +214,7 @@ export default function DropCard() {
 
           <h2 id="fx-drop-title" className="fx-panel-title">Drop a file. Get the right tool.</h2>
           <p className="fx-panel-sub">
-            Images, PDFs, video, docs — Fileora reads the type and suggests a path.
+            Images, PDFs, video, docs, audio, archives — Fileora reads the type and suggests a path.
           </p>
 
           <div className="fx-intake-formats" aria-label="Supported formats">

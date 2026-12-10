@@ -50,6 +50,11 @@ const RepeatVideo = React.lazy(() => import('./pages/RepeatVideo'))
 const IlovepdfAlternative = React.lazy(() => import('./pages/IlovepdfAlternative'))
 const SmallpdfAlternative = React.lazy(() => import('./pages/SmallpdfAlternative'))
 const CamscannerAlternative = React.lazy(() => import('./pages/CamscannerAlternative'))
+const Blog = React.lazy(() => import('./pages/Blog'))
+const BlogArticle = React.lazy(() => import('./pages/BlogArticle'))
+const BlogTag = React.lazy(() => import('./pages/BlogTag'))
+const Privacy = React.lazy(() => import('./pages/Privacy'))
+const Terms = React.lazy(() => import('./pages/Terms'))
 const NotFound = React.lazy(() => import('./pages/NotFound'))
 
 
@@ -132,6 +137,13 @@ export default function App() {
               <Route path="/alternative/ilovepdf" element={<IlovepdfAlternative />} />
               <Route path="/alternative/smallpdf" element={<SmallpdfAlternative />} />
               <Route path="/alternative/camscanner" element={<CamscannerAlternative />} />
+
+              {/* Guides and legal pages */}
+              <Route path="/blog/tag/:tag" element={<BlogTag />} />
+              <Route path="/blog" element={<Blog />} />
+              <Route path="/blog/:slug" element={<BlogArticle />} />
+              <Route path="/privacy" element={<Privacy />} />
+              <Route path="/terms" element={<Terms />} />
               
               {/* Fallback route */}
               <Route path="*" element={<NotFound />} />

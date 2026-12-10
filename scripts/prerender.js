@@ -3,6 +3,9 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import puppeteer from 'puppeteer';
 import express from 'express';
+import { bundledArticles } from '../src/content/articles/bundled.js';
+import { filterPublished } from '../src/lib/publish.mjs';
+import { getAllTags, slugifyTag } from '../src/lib/articleHelpers.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -48,8 +51,19 @@ const routeFileMap = {
   '/alternative/ilovepdf': 'IlovepdfAlternative.jsx',
   '/alternative/smallpdf': 'SmallpdfAlternative.jsx',
   '/alternative/camscanner': 'CamscannerAlternative.jsx',
+  '/blog': 'Blog.jsx',
+  '/privacy': 'Privacy.jsx',
+  '/terms': 'Terms.jsx',
   '/404': 'NotFound.jsx'
 };
+
+const publishedArticles = filterPublished(bundledArticles);
+for (const article of publishedArticles) {
+  routeFileMap[`/blog/${article.slug}`] = 'BlogArticle.jsx';
+}
+for (const tag of getAllTags(publishedArticles)) {
+  routeFileMap[`/blog/tag/${slugifyTag(tag)}`] = 'BlogTag.jsx';
+}
 
 const routes = Object.keys(routeFileMap);
 

@@ -3,7 +3,7 @@ import { Helmet } from 'react-helmet-async'
 import { 
   Wifi, Copy, Check, Upload, 
   Download, RefreshCw, Lock, ShieldCheck, 
-  FileText, X, AlertCircle
+  FileText, X, AlertCircle, KeyRound, Radio, MonitorSmartphone
 } from 'lucide-react'
 import Navbar from '../components/shared/Navbar'
 import Footer from '../components/shared/Footer'
@@ -22,16 +22,26 @@ import { formatBytes } from '../utils/imageUtils'
 function ShareQrImage({ text, size = 180 }) {
   if (!isQrFriendlyPayload(text)) {
     return (
-      <p style={{ fontSize: '12px', color: 'var(--text-secondary)', maxWidth: size, margin: '0 auto' }}>
+      <p style={{ fontSize: '12px', color: '#4b4c5a', maxWidth: size, margin: '0 auto' }}>
         Connection link is too long for a QR image.
       </p>
     )
   }
   const src = makeQrDataUrl(text)
   if (!src) {
-    return <p style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>QR preview unavailable.</p>
+    return <p style={{ fontSize: '12px', color: '#4b4c5a' }}>QR preview unavailable.</p>
   }
   return <img src={src} alt="QR code" width={size} height={size} style={{ display: 'block', margin: '0 auto' }} />
+}
+
+const STATE_LABELS = {
+  idle: 'Ready',
+  registering: 'Registering',
+  waiting: 'Waiting for peer',
+  connecting: 'Connecting',
+  transferring: 'Transferring',
+  completed: 'Complete',
+  error: 'Needs attention',
 }
 
 const getInitialShareParams = () => {
@@ -53,6 +63,7 @@ export default function Share() {
   
   // File states
   const [selectedFile, setSelectedFile] = useState(null)
+  const [isDragging, setIsDragging] = useState(false)
   const fileInputRef = useRef(null)
   
   // Share Context (Preloaded files)
@@ -179,10 +190,14 @@ export default function Share() {
   // Drag and Drop handlers
   const handleDragOver = (e) => {
     e.preventDefault();
+    setIsDragging(true);
   };
+
+  const handleDragLeave = () => setIsDragging(false);
 
   const handleDrop = (e) => {
     e.preventDefault();
+    setIsDragging(false);
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
       const file = e.dataTransfer.files[0];
       setSelectedFile(file);
@@ -672,451 +687,506 @@ export default function Share() {
 
       <Navbar />
 
-      <main className="main-content-premium container-premium" style={{ paddingTop: '7rem', paddingBottom: '5rem' }}>
-        <div style={{ maxWidth: '800px', margin: '0 auto' }}>
-          
-          {/* Header Title with Pulse */}
-          <div style={{ textAlign: 'center', marginBottom: '2.5rem' }}>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', background: 'var(--accent-subtle)', color: 'var(--accent-primary)', padding: '6px 16px', borderRadius: '50px', fontSize: '12px', fontWeight: '700', letterSpacing: '0.05em', border: '1px solid var(--accent-subtle)', marginBottom: '1rem', textTransform: 'uppercase' }}>
-              <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--accent-primary)', display: 'inline-block', boxShadow: '0 0 8px var(--accent-primary)' }} className="glowing-pulse"></span>
-              Secure Peer-to-Peer Transfer
-            </div>
-            <h1 className="h1-premium" style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>Direct P2P File Share</h1>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '0.975rem', maxWidth: '500px', margin: '0 auto' }}>
-              Files stream directly browser-to-browser. Internet is required to connect two devices — your file is never uploaded to Fileora.
+      <main className="tool-main share-main">
+        <div className="container share-page">
+          <header className="share-hero">
+            <span className="share-kicker">
+              <span className="share-kicker-dot" aria-hidden="true" />
+              Secure peer-to-peer transfer
+            </span>
+            <h1>
+              Send any file,
+              <br />
+              <em>device to device.</em>
+            </h1>
+            <p className="share-lede">
+              Files stream straight from one browser to another with a random channel and PIN.
+              No upload, no account, no copy left on a Fileora server.
             </p>
-            <div style={{ maxWidth: '560px', margin: '1rem auto 0' }}>
+            <ul className="share-facts" aria-label="P2P share features">
+              <li><Lock size={13} aria-hidden="true" /> No cloud upload</li>
+              <li><KeyRound size={13} aria-hidden="true" /> PIN gated</li>
+              <li><FileText size={13} aria-hidden="true" /> Any file type</li>
+            </ul>
+            <div className="share-hero-note">
               <OfflineToolsPolicyNote compact />
             </div>
-          </div>
+          </header>
 
-          {/* Main Panel Card */}
-          <div className="glass-card-premium" style={{ padding: '2rem', border: '1px solid var(--border-color)', position: 'relative', overflow: 'hidden' }}>
-            
-            {/* Mode selection tabs */}
-            <div style={{ display: 'flex', gap: '8px', background: 'var(--bg-tertiary)', padding: '4px', borderRadius: '12px', border: '1px solid var(--border-color)', marginBottom: '1.5rem' }}>
-              <button 
+          <section className="share-panel" aria-label="P2P file sharing">
+            <div className="share-tabs" role="tablist" aria-label="Share mode">
+              <button
                 type="button"
-                className={`tab-button-premium ${activeTab === 'send' ? 'active' : ''}`}
-                onClick={() => { setActiveTab('send'); setErrorMessage(''); setStatus('Send: pick a file, then generate a channel.'); }}
-                style={{ flex: 1, padding: '10px 0', border: 'none', background: 'transparent', cursor: 'pointer', fontWeight: 600, fontSize: '14px', borderRadius: '8px' }}
-              >
-                Send Files
-              </button>
-              <button 
-                type="button"
-                className={`tab-button-premium ${activeTab === 'receive' ? 'active' : ''}`}
-                onClick={() => { setActiveTab('receive'); setErrorMessage(''); setStatus('Receive: enter Channel ID + PIN.'); }}
-                style={{ flex: 1, padding: '10px 0', border: 'none', background: 'transparent', cursor: 'pointer', fontWeight: 600, fontSize: '14px', borderRadius: '8px' }}
-              >
-                Receive Files
-              </button>
-            </div>
-
-            {!isOnline && (
-              <NetworkRequiredBanner onRetry={() => {
-                if (navigator.onLine) {
+                role="tab"
+                aria-selected={activeTab === 'send'}
+                className={`share-tab${activeTab === 'send' ? ' is-active' : ''}`}
+                onClick={() => {
+                  setActiveTab('send')
                   setErrorMessage('')
-                } else {
-                  setErrorMessage('Still offline. Please enable Wi‑Fi or mobile data, then tap check again.')
-                }
-              }} />
-            )}
-
-            {isOnline && (
-              <div className="network-policy-note" style={{ marginBottom: '1rem' }}>
-                <Wifi size={16} aria-hidden="true" />
-                <p>
-                  <strong>Network required for pairing only.</strong> Internet connects sender and receiver. File bytes stay peer-to-peer and are never stored on Fileora servers.
-                </p>
-              </div>
-            )}
-
-            <div style={{ background: 'var(--accent-subtle)', border: '1px solid var(--accent-subtle)', color: 'var(--text-secondary)', padding: '10px 14px', borderRadius: '8px', fontSize: '12px', marginBottom: '1rem' }}>
-              <strong style={{ color: 'var(--accent-primary)' }}>Status: </strong>
-              {statusMessage}
-              <span style={{ display: 'block', marginTop: '4px', opacity: 0.7 }}>State: {connectionState}</span>
+                  setStatus('Select a file, then generate a share channel.')
+                }}
+              >
+                <Upload size={17} aria-hidden="true" />
+                <span>
+                  <strong>Send files</strong>
+                  <small>Create a channel</small>
+                </span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'receive'}
+                className={`share-tab${activeTab === 'receive' ? ' is-active' : ''}`}
+                onClick={() => {
+                  setActiveTab('receive')
+                  setErrorMessage('')
+                  setStatus('Enter the Channel ID and PIN shown on the sender device.')
+                }}
+              >
+                <Download size={17} aria-hidden="true" />
+                <span>
+                  <strong>Receive files</strong>
+                  <small>Join a channel</small>
+                </span>
+              </button>
             </div>
 
-            {errorMessage && isOnline && (
-              <div style={{ background: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.2)', color: '#ef4444', padding: '12px 16px', borderRadius: '8px', fontSize: '13px', display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '1.5rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <AlertCircle size={16} style={{ flexShrink: 0 }} />
-                  <span>{errorMessage}</span>
+            <div className="share-body">
+              {!isOnline && (
+                <NetworkRequiredBanner
+                  onRetry={() => {
+                    if (navigator.onLine) {
+                      setErrorMessage('')
+                    } else {
+                      setErrorMessage('Still offline. Enable Wi‑Fi or mobile data, then tap check again.')
+                    }
+                  }}
+                />
+              )}
+
+              {isOnline && (
+                <div className="share-status" role="status" aria-live="polite">
+                  <span className="share-status-label">Status</span>
+                  <span className="share-status-text">{statusMessage}</span>
+                  <span className="share-status-state">
+                    {STATE_LABELS[connectionState] || connectionState}
+                  </span>
                 </div>
-                {(errorMessage.toLowerCase().includes('signaling') || errorMessage.toLowerCase().includes('connect') || errorMessage.toLowerCase().includes('insecure') || errorMessage.toLowerCase().includes('fail')) && (
-                  <div style={{ fontSize: '12px', opacity: 0.85, paddingLeft: '24px', borderTop: '1px solid rgba(239, 68, 68, 0.15)', paddingTop: '6px', marginTop: '4px', textAlign: 'left', lineHeight: '1.4' }}>
-                    💡 <strong>Tip:</strong> Ad blockers can sometimes block WebRTC signaling. Try disabling them for Fileora, or confirm Wi‑Fi/mobile data is enabled. P2P Share cannot work fully offline.
-                  </div>
-                )}
-              </div>
-            )}
+              )}
 
-            {/* SEND TAB */}
-            {activeTab === 'send' && (
-              <div>
-                {!selectedFile ? (
-                  // DropZone
-                  <div 
-                    onDragOver={handleDragOver}
-                    onDrop={handleDrop}
-                    onClick={() => fileInputRef.current.click()}
-                    style={{ border: '2px dashed var(--accent-primary)', background: 'var(--bg-tertiary)', borderRadius: '16px', padding: '3.5rem 2rem', textAlign: 'center', cursor: 'pointer', transition: 'border-color 0.2s' }}
-                    className="drop-zone-premium"
-                  >
-                    <input 
-                      type="file" 
-                      ref={fileInputRef} 
-                      onChange={handleFileSelect} 
-                      style={{ display: 'none' }} 
-                    />
-                    <div style={{ width: '56px', height: '56px', borderRadius: '50%', background: 'var(--accent-subtle)', display: 'flex', justifyContent: 'center', alignItems: 'center', margin: '0 auto 1rem', color: 'var(--accent-primary)' }}>
-                      <Upload size={24} />
-                    </div>
-                    <h2 style={{ fontSize: '16px', fontWeight: 600, marginBottom: '0.25rem' }}>Drag & drop any file here</h2>
-                    <p style={{ color: 'var(--text-secondary)', fontSize: '13px' }}>Supports documents, images, and videos up to 10GB+</p>
-                  </div>
-                ) : (
-                  // File Selected Panel
+              {errorMessage && isOnline && (
+                <div className="share-alert" role="alert">
+                  <AlertCircle size={18} aria-hidden="true" />
                   <div>
-                    {/* Selected File Card */}
-                    <div style={{ background: 'var(--bg-tertiary)', border: '1px solid var(--border-color)', borderRadius: '12px', padding: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                        <div style={{ width: '40px', height: '40px', borderRadius: '8px', background: 'var(--accent-subtle)', display: 'flex', justifyContent: 'center', alignItems: 'center', color: 'var(--accent-primary)' }}>
-                          <FileText size={20} />
-                        </div>
-                        <div style={{ textAlign: 'left' }}>
-                          <div style={{ fontSize: '14px', fontWeight: 600, wordBreak: 'break-all' }}>{selectedFile.name}</div>
-                          <span style={{ color: 'var(--text-secondary)', fontSize: '11px' }}>{formatBytes(selectedFile.size)}</span>
-                        </div>
-                      </div>
-                      <button 
-                        onClick={() => { setSelectedFile(null); cleanupConnections(); updateConnectionState('idle'); }}
-                        style={{ border: 'none', background: 'transparent', color: 'var(--text-secondary)', cursor: 'pointer', padding: '4px' }}
-                      >
-                        <X size={16} />
-                      </button>
-                    </div>
-
-                    {/* IDLE: Trigger sharing */}
-                    {connectionState === 'idle' && (
-                      <button 
-                        type="button"
-                        onClick={startCloudShare}
-                        disabled={!isOnline}
-                        className="btn-premium btn-premium-primary"
-                        style={{ width: '100%', padding: '14px', borderRadius: '12px', fontWeight: '700', fontSize: '15px' }}
-                      >
-                        Generate Secure Share Channel
-                      </button>
+                    <strong>Something needs attention</strong>
+                    <span>{errorMessage}</span>
+                    {(errorMessage.toLowerCase().includes('signaling') ||
+                      errorMessage.toLowerCase().includes('connect') ||
+                      errorMessage.toLowerCase().includes('insecure') ||
+                      errorMessage.toLowerCase().includes('fail')) && (
+                      <span className="share-alert-tip">
+                        Ad blockers can interrupt WebRTC signaling. Disable them for Fileora, then confirm
+                        Wi‑Fi or mobile data is active.
+                      </span>
                     )}
-
-                    {/* SENDER STATUSES */}
-                    {connectionState === 'registering' && (
-                      <div style={{ textAlign: 'center', padding: '2rem 0' }}>
-                        <RefreshCw className="spinning" size={32} style={{ color: 'var(--accent-primary)', marginBottom: '1rem' }} />
-                        <h3>Registering Secure Share Link...</h3>
-                      </div>
-                    )}
-
-                    {connectionState === 'waiting' && (
-                      <div style={{ textAlign: 'center', padding: '1rem 0' }}>
-                        <div style={{ display: 'flex', gap: '2rem', justifyContent: 'center', flexWrap: 'wrap', alignItems: 'center' }}>
-                          {/* QR Code Card */}
-                          <div style={{ background: 'white', padding: '16px', borderRadius: '12px', display: 'inline-block' }}>
-                            <ShareQrImage text={`${window.location.origin}/share?peer=${peerId}`} />
-                          </div>
-                          
-                          {/* Credentials Panel */}
-                          <div style={{ textAlign: 'left', flex: 1, minWidth: '250px' }}>
-                            <label style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-secondary)' }}>CHANNEL ID (also in link)</label>
-                            <p style={{ fontSize: '18px', fontWeight: 800, color: 'var(--accent-primary)', margin: '4px 0 12px', fontFamily: 'monospace' }}>{peerId}</p>
-                            <label style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-secondary)' }}>SHAREABLE PAIRING LINK</label>
-                            <div style={{ display: 'flex', gap: '8px', margin: '4px 0 1rem' }}>
-                              <input 
-                                type="text" 
-                                readOnly 
-                                value={`${window.location.origin}/share?peer=${peerId}`} 
-                                style={{ flex: 1, padding: '10px 12px', background: 'var(--bg-tertiary)', border: '1px solid var(--border-color)', borderRadius: '8px', fontSize: '13px', color: 'var(--text-primary)' }}
-                              />
-                              <button onClick={handleCopyLink} className="icon-button-square">
-                                {copySuccess ? <Check size={16} style={{ color: '#10b981' }} /> : <Copy size={16} />}
-                              </button>
-                            </div>
-
-                            <label style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-secondary)' }}>SECURE ACCESS PIN</label>
-                            <div style={{ fontSize: '2.5rem', fontWeight: 800, color: 'var(--accent-primary)', letterSpacing: '8px', margin: '4px 0 1rem' }}>
-                              {pinCode}
-                            </div>
-                            
-                            <div style={{ color: 'var(--text-secondary)', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                              <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#10b981', display: 'inline-block', boxShadow: '0 0 8px #10b981' }} className="glowing-pulse"></span>
-                              <span>Pairing active. Keep this screen open!</span>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* SENDER PROGRESS MODULE */}
-                    {(connectionState === 'transferring' || connectionState === 'connecting') && (
-                      <div style={{ textAlign: 'center', padding: '2rem 0' }}>
-                        <div style={{ position: 'relative', width: '120px', height: '120px', margin: '0 auto 1.5rem' }}>
-                          <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: '50%', border: '4px solid var(--accent-subtle)', zIndex: 1 }} />
-                          <svg style={{ position: 'absolute', top: 0, left: 0, transform: 'rotate(-90deg)', width: '120px', height: '120px', zIndex: 2 }}>
-                            <circle 
-                              cx="60" cy="60" r="50" 
-                              stroke="var(--accent-primary)" 
-                              strokeWidth="6" 
-                              fill="transparent" 
-                              strokeDasharray={`${2 * Math.PI * 50}`}
-                              strokeDashoffset={`${2 * Math.PI * 50 * (1 - senderProgress / 100)}`}
-                              strokeLinecap="round"
-                              style={{ transition: 'stroke-dashoffset 0.1s' }}
-                            />
-                          </svg>
-                          <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', display: 'flex', flexDirection: 'column', alignItems: 'center', zIndex: 3 }}>
-                            <span style={{ fontSize: '24px', fontWeight: 800, color: 'var(--text-primary)' }}>{senderProgress}%</span>
-                            <span style={{ fontSize: '10px', color: 'var(--text-secondary)' }}>{senderSpeed || 'Connecting'}</span>
-                          </div>
-                        </div>
-                        <h3>Streaming direct P2P data...</h3>
-                        <p style={{ color: 'var(--text-secondary)', fontSize: '13px' }}>Encrypting files and piping directly between device sandboxes.</p>
-
-                        {/* Diagnostics terminal UI */}
-                        <div style={{ background: 'var(--bg-tertiary)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '10px 14px', fontSize: '12px', fontFamily: 'monospace', color: '#10b981', textAlign: 'left', marginTop: '1.5rem', maxWidth: '400px', margin: '1.5rem auto 0', boxShadow: '0 4px 15px rgba(0,0,0,0.3)' }}>
-                          <div style={{ opacity: 0.5, marginBottom: '6px', borderBottom: '1px solid rgba(16, 185, 129, 0.15)', paddingBottom: '4px' }}>// TRANSFER DIAGNOSTICS:</div>
-                          <div>&gt; Status: {transferStatus || 'Negotiating RTC connection'}</div>
-                          {senderSpeed && <div>&gt; Current Speed: {senderSpeed}</div>}
-                          {senderEta && <div>&gt; Time Remaining: {senderEta}</div>}
-                          <div>&gt; Chunks Transferred: {Math.ceil(selectedFile.size * (senderProgress / 100) / CHUNK_SIZE)}</div>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* COMPLETED SUCCESS SCREEN */}
-                    {connectionState === 'completed' && (
-                      <div style={{ textAlign: 'center', padding: '2rem 0' }}>
-                        <div style={{ width: '64px', height: '64px', borderRadius: '50%', background: 'rgba(16, 185, 129, 0.1)', color: '#10b981', display: 'flex', justifyContent: 'center', alignItems: 'center', margin: '0 auto 1.5rem', border: '1px solid rgba(16, 185, 129, 0.2)' }}>
-                          <ShieldCheck size={32} />
-                        </div>
-                        <h2 style={{ fontSize: '20px', fontWeight: '700', marginBottom: '0.5rem' }}>Direct Stream Success!</h2>
-                        <p style={{ color: 'var(--text-secondary)', fontSize: '13px', maxWidth: '350px', margin: '0 auto 1.5rem' }}>
-                          File has been securely chunked, piped, and reconstructed on the destination browser sandbox.
-                        </p>
-                        <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
-                          <button 
-                            onClick={() => { 
-                              cleanupConnections(); 
-                              updateConnectionState('idle'); 
-                              setTimeout(() => startCloudShare(), 50);
-                            }} 
-                            className="btn-premium btn-premium-primary"
-                            style={{ padding: '10px 24px', borderRadius: '8px' }}
-                          >
-                            Share Again
-                          </button>
-                          <button 
-                            onClick={() => { setSelectedFile(null); cleanupConnections(); updateConnectionState('idle'); }} 
-                            className="btn-premium btn-premium-secondary"
-                            style={{ padding: '10px 24px', borderRadius: '8px' }}
-                          >
-                            Share Another File
-                          </button>
-                        </div>
-                      </div>
-                    )}
-
                   </div>
-                )}
-              </div>
-            )}
+                </div>
+              )}
 
-            {/* RECEIVE TAB */}
-            {activeTab === 'receive' && (
-              <div>
-                {/* IDLE / NOT REGISTERED STATE */}
-                {connectionState === 'idle' && (
-                  <div>
-                    <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>SENDER CHANNEL ID</label>
-                    <input 
-                      type="text" 
-                      placeholder="e.g. fileora-7a2x..."
-                      value={targetPeerId}
-                      onChange={(e) => setTargetPeerId(e.target.value)}
-                      onBlur={(e) => setTargetPeerId(normalizePeerId(e.target.value))}
-                      style={{ width: '100%', padding: '12px', background: 'var(--bg-tertiary)', border: '1px solid var(--border-color)', borderRadius: '10px', fontSize: '14px', color: 'var(--text-primary)', marginBottom: '1rem' }}
-                    />
-
-                    <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>4-DIGIT SECURE PIN</label>
-                    <input 
-                      type="text" 
-                      placeholder="Enter PIN shown on Sender screen"
-                      maxLength={4}
-                      value={enteredPin}
-                      onChange={(e) => setEnteredPin(e.target.value)}
-                      style={{ width: '100%', padding: '12px', background: 'var(--bg-tertiary)', border: '1px solid var(--border-color)', borderRadius: '10px', fontSize: '14px', color: 'var(--text-primary)', letterSpacing: '4px', textAlign: 'center', fontWeight: '800', marginBottom: '1.5rem' }}
-                    />
-
-                    <button 
-                      type="button"
-                      onClick={connectToSender}
-                      disabled={!isOnline}
-                      className="btn-premium btn-premium-primary"
-                      style={{ width: '100%', padding: '14px', borderRadius: '12px', fontWeight: '700', fontSize: '15px' }}
+              {activeTab === 'send' && (
+                <div className="share-tab-panel" role="tabpanel">
+                  {!selectedFile ? (
+                    <div
+                      className={`share-drop${isDragging ? ' is-dragging' : ''}`}
+                      onDragOver={handleDragOver}
+                      onDragLeave={(event) => {
+                        if (!event.currentTarget.contains(event.relatedTarget)) handleDragLeave()
+                      }}
+                      onDrop={handleDrop}
+                      onClick={() => fileInputRef.current?.click()}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault()
+                          fileInputRef.current?.click()
+                        }
+                      }}
                     >
-                      Connect & Request Stream
-                    </button>
-                  </div>
-                )}
+                      <input
+                        type="file"
+                        ref={fileInputRef}
+                        onChange={handleFileSelect}
+                        className="share-file-input"
+                        aria-label="Choose a file to send"
+                      />
+                      <span className="share-drop-icon"><Upload size={26} aria-hidden="true" /></span>
+                      <strong>Drop any file here</strong>
+                      <span>Documents, photos, video, audio, archives — every file type.</span>
+                      <span className="share-drop-action">
+                        Choose a file <em>or drag &amp; drop</em>
+                      </span>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="share-file-card">
+                        <span className="share-file-icon"><FileText size={20} aria-hidden="true" /></span>
+                        <div className="share-file-copy">
+                          <strong>{selectedFile.name}</strong>
+                          <span>
+                            {formatBytes(selectedFile.size)} · {selectedFile.type || 'any file'}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          className="share-icon-btn"
+                          aria-label="Remove selected file"
+                          onClick={() => {
+                            setSelectedFile(null)
+                            cleanupConnections()
+                            updateConnectionState('idle')
+                          }}
+                        >
+                          <X size={17} />
+                        </button>
+                      </div>
 
-                {/* RECEIVING PROGRESS RING */}
-                {(connectionState === 'transferring' || connectionState === 'connecting') && (
-                  <div style={{ textAlign: 'center', padding: '2rem 0' }}>
-                    <div style={{ position: 'relative', width: '120px', height: '120px', margin: '0 auto 1.5rem' }}>
-                      <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: '50%', border: '4px solid var(--accent-subtle)', zIndex: 1 }} />
-                      <svg style={{ position: 'absolute', top: 0, left: 0, transform: 'rotate(-90deg)', width: '120px', height: '120px', zIndex: 2 }}>
-                        <circle 
-                          cx="60" cy="60" r="50" 
-                          stroke="var(--accent-primary)" 
-                          strokeWidth="6" 
-                          fill="transparent" 
-                          strokeDasharray={`${2 * Math.PI * 50}`}
-                          strokeDashoffset={`${2 * Math.PI * 50 * (1 - receiverProgress / 100)}`}
-                          strokeLinecap="round"
-                          style={{ transition: 'stroke-dashoffset 0.1s' }}
+                      {connectionState === 'idle' && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={startCloudShare}
+                            disabled={!isOnline}
+                            className="share-primary"
+                          >
+                            <Wifi size={17} aria-hidden="true" />
+                            Generate secure share channel
+                          </button>
+                          <p className="share-footnote">
+                            The other device needs this channel link or ID plus the 4-digit PIN.
+                          </p>
+                        </>
+                      )}
+
+                      {connectionState === 'registering' && (
+                        <div className="share-state-block">
+                          <span className="share-state-icon">
+                            <RefreshCw className="spinning" size={28} aria-hidden="true" />
+                          </span>
+                          <h2>Opening a secure channel</h2>
+                          <p>Registering with the signaling service — this can take a moment.</p>
+                        </div>
+                      )}
+
+                      {connectionState === 'waiting' && (
+                        <div className="share-channel-grid">
+                          <div className="share-qr-card">
+                            <ShareQrImage text={`${window.location.origin}/share?peer=${peerId}`} />
+                            <span>Scan from the other device</span>
+                          </div>
+
+                          <div className="share-channel">
+                            <div className="share-field">
+                              <span className="share-label">Channel ID</span>
+                              <code className="share-channel-id">{peerId}</code>
+                            </div>
+
+                            <div className="share-field">
+                              <label className="share-label" htmlFor="share-link">Pairing link</label>
+                              <div className="share-copy-row">
+                                <input
+                                  id="share-link"
+                                  type="text"
+                                  readOnly
+                                  className="share-input"
+                                  value={`${window.location.origin}/share?peer=${peerId}`}
+                                />
+                                <button
+                                  type="button"
+                                  onClick={handleCopyLink}
+                                  className="share-icon-btn"
+                                  aria-label={copySuccess ? 'Pairing link copied' : 'Copy pairing link'}
+                                >
+                                  {copySuccess ? <Check size={17} /> : <Copy size={17} />}
+                                </button>
+                              </div>
+                            </div>
+
+                            <div className="share-field">
+                              <span className="share-label">Secure PIN</span>
+                              <strong className="share-pin">{pinCode}</strong>
+                            </div>
+
+                            <p className="share-live">
+                              <span aria-hidden="true" />
+                              Pairing active — keep this tab open.
+                            </p>
+                          </div>
+                        </div>
+                      )}
+
+                      {(connectionState === 'transferring' || connectionState === 'connecting') && (
+                        <div className="share-transfer">
+                          <div
+                            className="share-ring"
+                            style={{ '--share-progress': `${senderProgress * 3.6}deg` }}
+                          >
+                            <div className="share-ring-inner">
+                              <strong>{senderProgress}%</strong>
+                              <span>{senderSpeed || 'Connecting'}</span>
+                            </div>
+                          </div>
+                          <h2>
+                            {connectionState === 'connecting'
+                              ? 'Building the encrypted tunnel'
+                              : 'Streaming directly'}
+                          </h2>
+                          <p>
+                            Encrypted chunks are moving from this browser to the receiver.
+                            Nothing is stored in between.
+                          </p>
+
+                          <div className="share-terminal">
+                            <div className="share-terminal-head">// transfer diagnostics</div>
+                            <div><span>Status</span>{transferStatus || 'Negotiating RTC connection'}</div>
+                            {senderSpeed && <div><span>Speed</span>{senderSpeed}</div>}
+                            {senderEta && <div><span>Remaining</span>{senderEta}</div>}
+                            <div>
+                              <span>Chunks</span>
+                              {Math.ceil(selectedFile.size * (senderProgress / 100) / CHUNK_SIZE)}
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      {connectionState === 'completed' && (
+                        <div className="share-success">
+                          <span className="share-success-icon"><ShieldCheck size={30} aria-hidden="true" /></span>
+                          <h2>Transfer complete</h2>
+                          <p>
+                            {selectedFile.name} was chunked, streamed, and rebuilt on the other
+                            device. No server copy exists.
+                          </p>
+                          <div className="share-actions">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                cleanupConnections()
+                                updateConnectionState('idle')
+                                setTimeout(() => startCloudShare(), 50)
+                              }}
+                              className="share-primary share-primary-compact"
+                            >
+                              Share again
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedFile(null)
+                                cleanupConnections()
+                                updateConnectionState('idle')
+                              }}
+                              className="share-secondary"
+                            >
+                              Share another file
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
+
+              {activeTab === 'receive' && (
+                <div className="share-tab-panel" role="tabpanel">
+                  {connectionState === 'idle' && (
+                    <div className="share-form">
+                      <div className="share-form-head">
+                        <span className="share-kicker">Join a channel</span>
+                        <h2>Enter the pairing details</h2>
+                        <p>Ask the sender for the channel ID and the 4-digit PIN shown on their screen.</p>
+                      </div>
+
+                      <label className="share-field" htmlFor="sender-channel">
+                        <span className="share-label">Sender channel ID</span>
+                        <input
+                          id="sender-channel"
+                          type="text"
+                          placeholder="e.g. fileora-7a2x…"
+                          className="share-input"
+                          value={targetPeerId}
+                          onChange={(event) => setTargetPeerId(event.target.value)}
+                          onBlur={(event) => setTargetPeerId(normalizePeerId(event.target.value))}
                         />
-                      </svg>
-                      <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', display: 'flex', flexDirection: 'column', alignItems: 'center', zIndex: 3 }}>
-                        <span style={{ fontSize: '24px', fontWeight: 800, color: 'var(--text-primary)' }}>{receiverProgress}%</span>
-                        <span style={{ fontSize: '10px', color: 'var(--text-secondary)' }}>{receiverSpeed || 'Connecting'}</span>
-                      </div>
-                    </div>
-                    <h3>Downloading direct P2P data...</h3>
-                    <p style={{ color: 'var(--text-secondary)', fontSize: '13px' }}>Receiving file fragments directly into local sandboxed memory stream.</p>
+                      </label>
 
-                    {/* Diagnostics terminal UI */}
-                    <div style={{ background: 'var(--bg-tertiary)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '10px 14px', fontSize: '12px', fontFamily: 'monospace', color: '#10b981', textAlign: 'left', marginTop: '1.5rem', maxWidth: '400px', margin: '1.5rem auto 0', boxShadow: '0 4px 15px rgba(0,0,0,0.3)' }}>
-                      <div style={{ opacity: 0.5, marginBottom: '6px', borderBottom: '1px solid rgba(16, 185, 129, 0.15)', paddingBottom: '4px' }}>// RECEIVER DIAGNOSTICS:</div>
-                      <div>&gt; Status: {transferStatus || 'Authenticating secure credentials'}</div>
-                      {receiverSpeed && <div>&gt; Current Speed: {receiverSpeed}</div>}
-                      {receiverEta && <div>&gt; ETA Remaining: {receiverEta}</div>}
-                    </div>
-                  </div>
-                )}
+                      <label className="share-field" htmlFor="sender-pin">
+                        <span className="share-label">4-digit secure PIN</span>
+                        <input
+                          id="sender-pin"
+                          type="text"
+                          placeholder="0000"
+                          maxLength={4}
+                          className="share-input share-pin-input"
+                          value={enteredPin}
+                          onChange={(event) => setEnteredPin(event.target.value)}
+                        />
+                      </label>
 
-                {/* COMPLETED / DOWNLOADED SCREEN */}
-                {connectionState === 'completed' && receivedFile && (
-                  <div style={{ textAlign: 'center', padding: '2rem 0' }}>
-                    <div style={{ width: '64px', height: '64px', borderRadius: '50%', background: 'rgba(16, 185, 129, 0.1)', color: '#10b981', display: 'flex', justifyContent: 'center', alignItems: 'center', margin: '0 auto 1.5rem', border: '1px solid rgba(16, 185, 129, 0.2)' }}>
-                      <ShieldCheck size={32} />
-                    </div>
-                    <h2 style={{ fontSize: '20px', fontWeight: '700', marginBottom: '0.5rem' }}>File Received Successfully!</h2>
-                    
-                    {/* Received File Metadata Card */}
-                    <div style={{ background: 'var(--bg-tertiary)', border: '1px solid var(--border-color)', borderRadius: '12px', padding: '1rem', display: 'inline-flex', alignItems: 'center', gap: '12px', textAlign: 'left', margin: '0 auto 1.5rem', maxWidth: '350px' }}>
-                      <div style={{ width: '36px', height: '36px', borderRadius: '6px', background: 'rgba(16, 185, 129, 0.1)', display: 'flex', justifyContent: 'center', alignItems: 'center', color: '#10b981' }}>
-                        <FileText size={18} />
-                      </div>
-                      <div>
-                        <div style={{ fontSize: '13px', fontWeight: 600, wordBreak: 'break-all' }}>{receivedFile.name}</div>
-                        <span style={{ color: 'var(--text-secondary)', fontSize: '10px' }}>{formatBytes(receivedFile.size)}</span>
-                      </div>
-                    </div>
-                    
-                    <div style={{ display: 'flex', gap: '10px', justifyContent: 'center' }}>
-                      <a 
-                        href={receivedFile.url} 
-                        download={receivedFile.name}
-                        className="btn-premium btn-premium-primary"
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '10px 24px', borderRadius: '8px', textDecoration: 'none', fontWeight: 700 }}
+                      <button
+                        type="button"
+                        onClick={connectToSender}
+                        disabled={!isOnline}
+                        className="share-primary"
                       >
-                        <Download size={16} />
-                        <span>Download Local Copy</span>
-                      </a>
-                      <button 
-                        onClick={async () => {
-                          if (receivedFile?.opfsFileName) {
-                            try {
-                              const root = await navigator.storage.getDirectory();
-                              await root.removeEntry(receivedFile.opfsFileName).catch(() => {});
-                            } catch (e) {
-                              console.warn('OPFS: Failed to delete temporary file:', e);
-                            }
-                          }
-                          setReceivedFile(null); 
-                          cleanupConnections(); 
-                          updateConnectionState('idle'); 
-                        }} 
-                        className="btn-premium btn-premium-secondary"
-                        style={{ padding: '10px 24px', borderRadius: '8px' }}
-                      >
-                        Receive Another File
+                        <Download size={17} aria-hidden="true" />
+                        Connect and receive
                       </button>
                     </div>
-                  </div>
-                )}
+                  )}
 
-              </div>
-            )}
+                  {(connectionState === 'transferring' || connectionState === 'connecting') && (
+                    <div className="share-transfer">
+                      <div
+                        className="share-ring"
+                        style={{ '--share-progress': `${receiverProgress * 3.6}deg` }}
+                      >
+                        <div className="share-ring-inner">
+                          <strong>{receiverProgress}%</strong>
+                          <span>{receiverSpeed || 'Connecting'}</span>
+                        </div>
+                      </div>
+                      <h2>
+                        {connectionState === 'connecting'
+                          ? 'Authenticating the sender'
+                          : 'Receiving directly'}
+                      </h2>
+                      <p>
+                        Incoming chunks are being written to this browser only. The sender cannot
+                        see anything on this device.
+                      </p>
 
-            {/* Error display */}
-            {connectionState === 'error' && (
-              <div style={{ textAlign: 'center', padding: '1.5rem 0' }}>
-                <button 
-                  onClick={() => { cleanupConnections(); updateConnectionState('idle'); }} 
-                  className="btn-premium btn-premium-primary"
-                  style={{ padding: '10px 24px', borderRadius: '8px' }}
-                >
-                  Restart Pairing Channel
-                </button>
-              </div>
-            )}
+                      <div className="share-terminal">
+                        <div className="share-terminal-head">// receiver diagnostics</div>
+                        <div><span>Status</span>{transferStatus || 'Authenticating secure credentials'}</div>
+                        {receiverSpeed && <div><span>Speed</span>{receiverSpeed}</div>}
+                        {receiverEta && <div><span>Remaining</span>{receiverEta}</div>}
+                      </div>
+                    </div>
+                  )}
 
-          </div>
+                  {connectionState === 'completed' && receivedFile && (
+                    <div className="share-success">
+                      <span className="share-success-icon"><ShieldCheck size={30} aria-hidden="true" /></span>
+                      <h2>File received</h2>
+                      <p>The transfer finished and the file is ready on this device.</p>
 
-          {/* Privacy Note Badge */}
-          <div style={{ textAlign: 'center', marginTop: '2rem' }}>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: 'var(--text-secondary)', fontSize: '12px', background: 'var(--bg-tertiary)', padding: '8px 16px', borderRadius: '30px', border: '1px solid var(--border-color)' }}>
-              <Lock size={12} style={{ color: 'var(--accent-primary)' }} />
-              <span>Files stream directly browser-to-browser. No intermediate storage logs exist.</span>
+                      <div className="share-file-card share-file-card-received">
+                        <span className="share-file-icon"><FileText size={20} aria-hidden="true" /></span>
+                        <div className="share-file-copy">
+                          <strong>{receivedFile.name}</strong>
+                          <span>{formatBytes(receivedFile.size)}</span>
+                        </div>
+                      </div>
+
+                      <div className="share-actions">
+                        <a
+                          href={receivedFile.url}
+                          download={receivedFile.name}
+                          className="share-primary share-primary-compact"
+                        >
+                          <Download size={17} aria-hidden="true" />
+                          Download local copy
+                        </a>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (receivedFile?.opfsFileName) {
+                              try {
+                                const root = await navigator.storage.getDirectory()
+                                await root.removeEntry(receivedFile.opfsFileName).catch(() => {})
+                              } catch (error) {
+                                console.warn('OPFS: Failed to delete temporary file:', error)
+                              }
+                            }
+                            setReceivedFile(null)
+                            cleanupConnections()
+                            updateConnectionState('idle')
+                          }}
+                          className="share-secondary"
+                        >
+                          Receive another file
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {connectionState === 'error' && (
+                <div className="share-error-reset">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      cleanupConnections()
+                      updateConnectionState('idle')
+                    }}
+                    className="share-secondary"
+                  >
+                    Reset channel
+                  </button>
+                </div>
+              )}
             </div>
-          </div>
+          </section>
 
-          {/* Security details section */}
-          <div style={{ marginTop: '3rem', borderTop: '1px solid var(--border-color)', paddingTop: '2.5rem' }}>
-            <h2 style={{ fontSize: '1.25rem', fontWeight: '700', marginBottom: '1.5rem', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '8px', justifyContent: 'center' }}>
-              <ShieldCheck size={20} style={{ color: 'var(--accent-primary)' }} />
-              P2P Security & Privacy Precautions
-            </h2>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', textAlign: 'left' }} className="mobile-grid-1col">
-              <div style={{ background: 'var(--bg-tertiary)', border: '1px solid var(--border-color)', padding: '1.25rem', borderRadius: '12px' }}>
-                <h3 style={{ fontSize: '14px', fontWeight: 600, marginBottom: '8px', color: 'var(--text-primary)' }}>🔒 100% Direct & Private</h3>
-                <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
-                  Your files are never uploaded, stored, or processed on any server. The data streams directly from the sender's browser memory to the receiver's browser memory using WebRTC.
-                </p>
-              </div>
-              <div style={{ background: 'var(--bg-tertiary)', border: '1px solid var(--border-color)', padding: '1.25rem', borderRadius: '12px' }}>
-                <h3 style={{ fontSize: '14px', fontWeight: 600, marginBottom: '8px', color: 'var(--text-primary)' }}>🔑 Secure PIN Authorization</h3>
-                <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
-                  Every session is protected by a randomized Channel ID and a secure 4-digit PIN. Only peers who have the PIN can establish a tunnel and receive the file.
-                </p>
-              </div>
-              <div style={{ background: 'var(--bg-tertiary)', border: '1px solid var(--border-color)', padding: '1.25rem', borderRadius: '12px' }}>
-                <h3 style={{ fontSize: '14px', fontWeight: 600, marginBottom: '8px', color: 'var(--text-primary)' }}>🛡️ End-to-End Encryption</h3>
-                <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
-                  Data connections are protected with DTLS (Datagram Transport Layer Security) and SRTP protocols. This guarantees that your file content cannot be intercepted.
-                </p>
-              </div>
-              <div style={{ background: 'var(--bg-tertiary)', border: '1px solid var(--border-color)', padding: '1.25rem', borderRadius: '12px' }}>
-                <h3 style={{ fontSize: '14px', fontWeight: 600, marginBottom: '8px', color: 'var(--text-primary)' }}>📡 Internet for pairing only</h3>
-                <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
-                  P2P Share is the only Fileora tool that needs an active network connection. A lightweight signaling service helps two browsers find each other — file content never passes through it.
-                </p>
-              </div>
+          <p className="share-privacy-pill">
+            <Lock size={13} aria-hidden="true" />
+            Files stream browser to browser. No intermediate storage logs exist.
+          </p>
+
+          <section className="share-security" aria-labelledby="share-security-title">
+            <div className="share-security-head">
+              <span className="share-kicker">Trust model</span>
+              <h2 id="share-security-title">Built to avoid the server.</h2>
             </div>
-          </div>
 
+            <div className="share-security-grid">
+              <article className="share-security-card">
+                <span className="share-security-icon"><MonitorSmartphone size={18} aria-hidden="true" /></span>
+                <h3>Direct by design</h3>
+                <p>
+                  Files move browser-to-browser over WebRTC. Fileora does not upload, store, or
+                  process the content.
+                </p>
+              </article>
+              <article className="share-security-card">
+                <span className="share-security-icon"><KeyRound size={18} aria-hidden="true" /></span>
+                <h3>PIN authorization</h3>
+                <p>
+                  Every channel has a random ID and 4-digit PIN. A receiver needs both before any
+                  bytes are sent.
+                </p>
+              </article>
+              <article className="share-security-card">
+                <span className="share-security-icon"><ShieldCheck size={18} aria-hidden="true" /></span>
+                <h3>Encrypted transport</h3>
+                <p>
+                  WebRTC data channels use DTLS and SRTP, so the stream is encrypted in transit
+                  between the paired devices.
+                </p>
+              </article>
+              <article className="share-security-card">
+                <span className="share-security-icon"><Radio size={18} aria-hidden="true" /></span>
+                <h3>Internet for pairing only</h3>
+                <p>
+                  A lightweight signaling service helps browsers find each other. File content
+                  never passes through it.
+                </p>
+              </article>
+            </div>
+          </section>
         </div>
       </main>
 

@@ -153,9 +153,11 @@ export default function Footer() {
             <span>© 2026 Fileora · All processing executes locally inside the browser.</span>
           </div>
           <div className="footer-bottom-links">
-            <Link to="/" className="footer-bottom-link-item">Privacy Policy</Link>
+            <Link to="/blog" className="footer-bottom-link-item">Guides</Link>
             <span>·</span>
-            <Link to="/" className="footer-bottom-link-item">Terms of Service</Link>
+            <Link to="/privacy" className="footer-bottom-link-item">Privacy Policy</Link>
+            <span>·</span>
+            <Link to="/terms" className="footer-bottom-link-item">Terms of Service</Link>
           </div>
         </div>
       </div>

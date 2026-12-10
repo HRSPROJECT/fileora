@@ -72,7 +72,7 @@ function summarize(list, kinds) {
   if (videos === list.length) return `${videos} video${videos === 1 ? '' : 's'}`
   if (docs === list.length) return `${docs} document${docs === 1 ? '' : 's'}`
   if (audio === list.length) return `${audio} audio file${audio === 1 ? '' : 's'}`
-  return `${list.length} files`
+  return `${list.length} file${list.length === 1 ? '' : 's'}`
 }
 
 // Returns { summary, options: [{ route, toolId, label, hint }] } or null.
@@ -98,20 +98,20 @@ export function suggestTools(files) {
 
   if (pdfs && pdfs === list.length) {
     options = pdfs >= 2
-      ? pick(['merge-pdf', 'compress-pdf', 'pdf-to-jpg', 'split-pdf'])
-      : pick(['compress-pdf', 'split-pdf', 'pdf-to-jpg', 'protect-pdf', 'sign-pdf', 'pdf-to-word'])
+      ? pick(['merge-pdf', 'compress-pdf', 'pdf-to-jpg', 'split-pdf', 'share'])
+      : pick(['compress-pdf', 'split-pdf', 'pdf-to-jpg', 'protect-pdf', 'sign-pdf', 'pdf-to-word', 'share'])
   } else if (images && images === list.length && !videos) {
     options = heic === images
-      ? pick(['heic-to-jpg', 'compress', 'resize'])
+      ? pick(['heic-to-jpg', 'compress', 'resize', 'share'])
       : images >= 2
-        ? pick(['image-to-pdf', 'compress', 'resize', 'convert'])
-        : pick(['compress', 'resize', 'convert', 'image-to-pdf', 'passport-photo'])
+        ? pick(['image-to-pdf', 'compress', 'resize', 'convert', 'share'])
+        : pick(['compress', 'resize', 'convert', 'image-to-pdf', 'passport-photo', 'share'])
   } else if (videos && videos === list.length && !pdfs && !images) {
     options = videos >= 2
-      ? pick(['merge-video', 'compress-video', 'trim-video'])
+      ? pick(['merge-video', 'compress-video', 'trim-video', 'share'])
       : mov === videos
-        ? pick(['mov-to-mp4', 'compress-video', 'mp4-to-mp3', 'trim-video'])
-        : pick(['compress-video', 'trim-video', 'mp4-to-mp3', 'repeat-video'])
+        ? pick(['mov-to-mp4', 'compress-video', 'mp4-to-mp3', 'trim-video', 'share'])
+        : pick(['compress-video', 'trim-video', 'mp4-to-mp3', 'repeat-video', 'share'])
   } else if (docs && docs === list.length) {
     options = pick(['word-to-pdf', 'share'])
   } else if (audio && audio === list.length) {

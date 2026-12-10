@@ -159,6 +159,9 @@ export default function Navbar() {
             P2P Share
             <span className="network-share-hint">Wi‑Fi</span>
           </NavLink>
+          <NavLink className="nav-link" to="/blog">
+            Guides
+          </NavLink>
 
           <a
             className="nav-link"
@@ -224,6 +227,9 @@ export default function Navbar() {
           <a href={toolsHref} onClick={close} className="mobile-drawer-header">All Tools</a>
           <NavLink to="/share" onClick={close} className="mobile-nav-link" style={{ fontWeight: '700', color: 'var(--accent-primary)', borderBottom: '1px dashed var(--border-color)', paddingBottom: '12px', marginBottom: '8px' }}>
             🔒 P2P Share <span className="network-share-hint">Wi‑Fi required</span>
+          </NavLink>
+          <NavLink to="/blog" onClick={close} className="mobile-nav-link" style={{ fontWeight: '600' }}>
+            Guides & Articles
           </NavLink>
 
           
