@@ -305,9 +305,18 @@ export default function SignPdf() {
       const pages = pdfDoc.getPages()
       const page = pages[currentPage - 1]
 
-      // Embed signature image
-      const sigResponse = await fetch(signatureDataUrl)
-      const sigImgBytes = await sigResponse.arrayBuffer()
+      // Embed signature image. CSP blocks fetch() for data: URLs, so decode
+      // inline base64 directly and reserve fetch for object URLs.
+      let sigImgBytes
+      if (signatureDataUrl.startsWith('data:')) {
+        const base64 = signatureDataUrl.slice(signatureDataUrl.indexOf(',') + 1)
+        const binary = atob(base64)
+        sigImgBytes = new Uint8Array(binary.length)
+        for (let i = 0; i < binary.length; i += 1) sigImgBytes[i] = binary.charCodeAt(i)
+      } else {
+        const sigResponse = await fetch(signatureDataUrl)
+        sigImgBytes = await sigResponse.arrayBuffer()
+      }
       
       let embeddedSig = null
       if (signatureDataUrl.startsWith('data:image/png') || signatureDataUrl.includes('.png')) {

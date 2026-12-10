@@ -89,6 +89,8 @@ export default function Footer() {
               <a href="https://github.com/HRSPROJECT/fileora" target="_blank" rel="noreferrer" className="footer-social-link">GitHub</a>
               <span className="footer-social-divider">·</span>
               <a href="https://x.com/fileora_tech" target="_blank" rel="noreferrer" className="footer-social-link">Twitter / X</a>
+              <span className="footer-social-divider">·</span>
+              <a href="https://www.producthunt.com/products/fileora-free-online-file-tools" target="_blank" rel="noopener noreferrer" className="footer-social-link">Product Hunt</a>
             </div>
             <span className="footer-brand-check footer-compliance-check">✓ 100% Client-Side Engine</span>
           </div>
@@ -160,7 +162,7 @@ export default function Footer() {
       <style>{`
         .footer-shell {
           border-top: 1px solid var(--border-color);
-          background: var(--bg-secondary, #0B0F19);
+          background: var(--bg-secondary);
           padding: 4rem 0 2rem 0;
         }
         .footer-inner-container {
@@ -192,7 +194,7 @@ export default function Footer() {
         }
         .footer-brand-check {
           font-size: 0.8rem;
-          color: #6EE7B7;
+          color: var(--accent-primary);
           font-weight: 600;
         }
         .footer-col-title {
@@ -216,7 +218,7 @@ export default function Footer() {
         }
         .footer-nav-link-highlight {
           font-size: 0.85rem;
-          color: #6EE7B7 !important;
+          color: var(--accent-primary) !important;
           text-decoration: none;
           font-weight: 600;
           transition: color 0.2s;
@@ -246,7 +248,7 @@ export default function Footer() {
           text-decoration: none;
         }
         .footer-nav-link:hover {
-          color: #6EE7B7 !important;
+          color: var(--accent-primary) !important;
         }
       `}</style>
     </footer>

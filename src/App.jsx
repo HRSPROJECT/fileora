@@ -4,6 +4,8 @@ import { HelmetProvider } from 'react-helmet-async'
 import { ThemeProvider } from './context/ThemeContext'
 import { ShareProvider } from './context/ShareContext'
 import { WorkflowProvider } from './context/WorkflowContext'
+import { recordToolUse } from './utils/recentTools'
+import ToolPalette from './components/shared/ToolPalette'
 
 // Eagerly load Home (most visited page)
 import Home from './pages/Home'
@@ -68,6 +70,18 @@ function ScrollToTop() {
   return null
 }
 
+// Remembers which tools were opened so the homepage can surface a
+// "Recently Used" quick-start strip. Storage-only, no network.
+function RecentToolTracker() {
+  const { pathname } = useLocation()
+
+  useEffect(() => {
+    recordToolUse(pathname)
+  }, [pathname])
+
+  return null
+}
+
 export default function App() {
   return (
     <HelmetProvider>
@@ -76,6 +90,7 @@ export default function App() {
         <ThemeProvider>
           <BrowserRouter>
           <ScrollToTop />
+          <RecentToolTracker />
           <Suspense fallback={<LoadingFallback />}>
             <Routes>
               <Route path="/" element={<Home />} />
@@ -122,6 +137,7 @@ export default function App() {
               <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>
+          <ToolPalette />
           </BrowserRouter>
         </ThemeProvider>
         </WorkflowProvider>

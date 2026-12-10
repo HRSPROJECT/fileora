@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { Menu, X, Sun, Moon } from 'lucide-react'
+import { Menu, X, Sun, Moon, Search } from 'lucide-react'
 import { useTheme } from '../../context/ThemeContext'
 import { WorkflowBackBar } from './ContinueWithPanel'
+import { openToolPalette } from '../../utils/palette'
 
 function Logo() {
   return (
@@ -24,7 +25,7 @@ function GithubIcon() {
 export default function Navbar() {
   const [open, setOpen] = useState(false)
   const location = useLocation()
-  const { theme, toggleTheme } = useTheme()
+  const { toggleTheme } = useTheme()
   const isHome = location.pathname === '/'
   const toolsHref = isHome ? '#tools' : '/#tools'
 
@@ -81,6 +82,7 @@ export default function Navbar() {
         <Link to="/" className="brand" onClick={close}>
           <Logo />
           <span>Fileora</span>
+          <span className="brand-version">v1.0</span>
         </Link>
 
         <div className="nav-links nav-links-relative">
@@ -167,18 +169,26 @@ export default function Navbar() {
             <GithubIcon />
             Open Source
           </a>
-          <a
-            className="nav-link"
-            href="https://www.producthunt.com/products/fileora-free-online-file-tools"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Product Hunt
-          </a>
-          <NavLink className="nav-pill" to="/compress">
-            Compress
-          </NavLink>
         </div>
+
+        <button
+          className="palette-trigger"
+          type="button"
+          onClick={openToolPalette}
+          aria-label="Search all tools (Command K)"
+        >
+          <Search size={16} aria-hidden="true" />
+          <span>Search tools</span>
+          <kbd>⌘K</kbd>
+        </button>
+
+        <label className="lang-pill" title="Language">
+          <span className="sr-only">Language</span>
+          <select className="lang-select" defaultValue="en" aria-label="Language">
+            <option value="en">EN</option>
+          </select>
+          <span className="lang-caret" aria-hidden="true">▾</span>
+        </label>
 
         <button
           className="icon-button toggle-theme-button"
@@ -187,7 +197,8 @@ export default function Navbar() {
           aria-label="Toggle theme"
           suppressHydrationWarning
         >
-          {theme === 'light' ? <Moon size={20} /> : <Sun size={20} />}
+          <span className="theme-icon theme-icon-sun"><Sun size={20} /></span>
+          <span className="theme-icon theme-icon-moon"><Moon size={20} /></span>
         </button>
 
         <button
@@ -203,6 +214,13 @@ export default function Navbar() {
 
       {open && (
         <div className="mobile-drawer mobile-drawer-scrollable">
+          <button
+            type="button"
+            className="mobile-palette-btn"
+            onClick={() => { close(); openToolPalette() }}
+          >
+            <Search size={16} aria-hidden="true" /> Search all tools
+          </button>
           <a href={toolsHref} onClick={close} className="mobile-drawer-header">All Tools</a>
           <NavLink to="/share" onClick={close} className="mobile-nav-link" style={{ fontWeight: '700', color: 'var(--accent-primary)', borderBottom: '1px dashed var(--border-color)', paddingBottom: '12px', marginBottom: '8px' }}>
             🔒 P2P Share <span className="network-share-hint">Wi‑Fi required</span>
@@ -273,7 +291,7 @@ export default function Navbar() {
           transition: background 0.2s;
         }
         .nav-dropdown-item.active {
-          color: #6EE7B7;
+          color: var(--accent-primary);
         }
         .mobile-tools-group {
           padding: 8px 0;
@@ -305,7 +323,7 @@ export default function Navbar() {
         .dropdown-category-title {
           font-size: 11px;
           font-weight: bold;
-          color: #6EE7B7;
+          color: var(--accent-primary);
           letter-spacing: 0.05em;
           margin-bottom: 8px;
           padding-left: 8px;
@@ -313,9 +331,58 @@ export default function Navbar() {
         .toggle-theme-button {
           background: transparent;
           color: var(--text-primary);
-          margin-left: auto;
+          margin-left: 0.25rem;
           margin-right: 0.5rem;
           padding: 0.5rem;
+        }
+        .brand-version {
+          margin-left: 8px;
+          padding: 2px 7px;
+          font-size: 10.5px;
+          font-weight: 700;
+          letter-spacing: 0.02em;
+          color: var(--text-secondary);
+          background: var(--bg-tertiary);
+          border: 1px solid var(--border-color);
+          border-radius: 999px;
+          line-height: 1.3;
+        }
+        .lang-pill {
+          position: relative;
+          display: inline-flex;
+          align-items: center;
+          margin-left: auto;
+          height: 34px;
+          padding: 0 10px;
+          border: 1px solid var(--border-color);
+          border-radius: 9px;
+          background: var(--bg-secondary);
+          color: var(--text-secondary);
+        }
+        .lang-select {
+          appearance: none;
+          -webkit-appearance: none;
+          border: 0;
+          background: transparent;
+          color: var(--text-secondary);
+          font: inherit;
+          font-size: 12.5px;
+          font-weight: 600;
+          letter-spacing: 0.03em;
+          cursor: pointer;
+          padding-right: 14px;
+          outline: none;
+        }
+        .lang-caret {
+          position: absolute;
+          right: 9px;
+          font-size: 9px;
+          color: var(--text-tertiary);
+          pointer-events: none;
+        }
+        @media (max-width: 900px) {
+          .lang-pill { display: none; }
+          .brand-version { display: none; }
         }
         .mobile-drawer-scrollable {
           overflow-y: auto;
@@ -332,7 +399,7 @@ export default function Navbar() {
         .mobile-category-title {
           font-size: 11px;
           font-weight: bold;
-          color: #6EE7B7;
+          color: var(--accent-primary);
           letter-spacing: 0.05em;
           display: block;
           margin: 8px 0 4px 8px;

@@ -126,7 +126,7 @@ export default function ResizeWorkspace({ file, onReset }) {
           <button className="btn btn-secondary" style={{ flex: 1, minWidth: '100px' }} type="button" onClick={onReset}>Choose another</button>
           <button
             className="btn btn-primary btn-gradient"
-            style={{ flex: 1, minWidth: '120px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', background: 'linear-gradient(to right, #6EE7B7, #3B82F6)', color: '#000', fontWeight: 'bold' }}
+            style={{ flex: 1, minWidth: '120px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', background: 'linear-gradient(to right, var(--accent-primary), var(--accent-hover))', color: '#fff', fontWeight: 'bold' }}
             type="button"
             disabled={!result || processing}
             onClick={() => downloadBlob(result, `${basename(file.name)}-${width}x${height}.${format}`)}

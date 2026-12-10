@@ -38,7 +38,7 @@ export default function NotFound() {
 
       <main className="tool-main" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '60vh', textAlign: 'center', padding: '0 24px' }}>
         <div style={{ maxWidth: '500px', width: '100%' }}>
-          <span style={{ fontSize: '6rem', fontWeight: 800, background: 'linear-gradient(135deg, #10B981, #3B82F6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', display: 'block', lineHeight: 1 }}>
+          <span style={{ fontSize: '6rem', fontWeight: 800, background: 'linear-gradient(135deg, var(--accent-primary), var(--accent-hover))', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', display: 'block', lineHeight: 1 }}>
             404
           </span>
           <h1 style={{ fontSize: '2rem', fontWeight: 700, color: 'var(--text-primary)', marginTop: '16px', marginBottom: '12px' }}>

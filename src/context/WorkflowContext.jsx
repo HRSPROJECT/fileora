@@ -8,13 +8,13 @@ export function WorkflowProvider({ children }) {
   const [workflowStack, setWorkflowStack] = useState([])
   const deliveredRef = useRef(null)
 
-  const startHandoff = useCallback(({ file, files, sourceToolId, targetToolId, isWorkflowRestore = false }) => {
+  const startHandoff = useCallback(({ file, files, sourceToolId, targetToolId, sourceTitle, isWorkflowRestore = false }) => {
     const source = TOOLS[sourceToolId]
     const payload = {
       file: file || null,
       files: files?.length ? files : null,
       sourceToolId,
-      sourceTitle: source?.title || (isWorkflowRestore ? 'Previous step' : 'Previous tool'),
+      sourceTitle: source?.title || sourceTitle || (isWorkflowRestore ? 'Previous step' : 'Previous tool'),
       targetToolId,
       isWorkflowRestore,
       createdAt: Date.now(),

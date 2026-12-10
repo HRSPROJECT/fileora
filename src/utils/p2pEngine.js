@@ -4,7 +4,10 @@
  */
 import Peer from 'peerjs';
 
-export const CHUNK_SIZE = 256 * 1024; // 256 KB chunks
+// 60 KB stays safely below the 64 KB interoperable DataChannel limit even
+// after PeerJS BinaryPack framing overhead (~5–16 bytes), preventing stalls
+// or silent drops on 1 GB+ cross-browser transfers.
+export const CHUNK_SIZE = 60 * 1024;
 
 const CONTROL_TYPES = new Set(['AUTH', 'AUTH_OK', 'AUTH_FAIL', 'META', 'TRANSFER_COMPLETE']);
 
@@ -85,18 +88,25 @@ export const waitForConnOpen = (conn, timeoutMs = 20000) =>
   });
 
 /** Stream file in chunks over a PeerJS DataConnection or raw RTCDataChannel with backpressure control */
-export const sendFileChunks = (file, conn, onProgress, onStatus) => {
+export const sendFileChunks = (file, conn, onProgress, onStatus, onError) => {
   const channel = conn.dataChannel || conn; // If PeerJS, conn.dataChannel. If raw RTCDataChannel, conn itself.
   const isPeerJS = !!conn.dataChannel;
   const fileSize = file.size;
   const chunkSize = CHUNK_SIZE;
 
-  const BACKPRESSURE_THRESHOLD = 1024 * 1024; // 1 MB high threshold
-  const LOW_THRESHOLD = 256 * 1024; // 256 KB low threshold
+  // Larger window: high (4MB) / low (512KB) keeps the pipe full on fast
+  // LAN links while bounding in-flight memory on slow links.
+  const BACKPRESSURE_THRESHOLD = 4 * 1024 * 1024; // 4 MB high threshold
+  const LOW_THRESHOLD = 512 * 1024; // 512 KB low threshold
+  const STALL_TIMEOUT_MS = 60000; // abort if the wire makes no progress for 60s
+  const DRAIN_POLL_MS = 150; // poll safety net so missed bufferedamountlow never stalls 10s
+  let cancelled = false;
 
   if (channel) {
     channel.bufferedAmountLowThreshold = LOW_THRESHOLD;
   }
+
+  const isOpen = () => !cancelled && (isPeerJS ? conn.open : (channel && channel.readyState === 'open'));
 
   const sendMsg = (msg) => {
     if (isPeerJS) {
@@ -110,8 +120,16 @@ export const sendFileChunks = (file, conn, onProgress, onStatus) => {
     }
   };
 
+  const fail = (msg) => {
+    console.error('[P2P]', msg);
+    if (onStatus) onStatus('Transfer failed.');
+    if (onError) onError(msg);
+  };
+
+  // Deeper prefetch pipeline (16 x 60KB read-ahead) so disk reads
+  // never become the bottleneck on multi-GB files.
   const prefetchQueue = [];
-  const MAX_PREFETCH = 8;
+  const MAX_PREFETCH = 16;
   let readOffset = 0;
 
   const startPrefetch = () => {
@@ -119,58 +137,91 @@ export const sendFileChunks = (file, conn, onProgress, onStatus) => {
       const start = readOffset;
       const end = Math.min(readOffset + chunkSize, fileSize);
       readOffset = end;
-      // Slice and read as arrayBuffer asynchronously
       const promise = file.slice(start, end).arrayBuffer();
       prefetchQueue.push(promise);
     }
   };
 
-  const waitLowBuffer = (chan) => {
+  /** Wait until bufferedAmount drops below the target threshold, the channel
+   *  closes, or a short poll timeout fires. Resolves (never rejects) so callers
+   *  re-check state and can detect stalls. */
+  const waitLowBuffer = (chan, target = LOW_THRESHOLD, timeoutMs = DRAIN_POLL_MS) => {
+    if (!chan || chan.bufferedAmount <= target || chan.readyState !== 'open' || cancelled) {
+      return Promise.resolve();
+    }
     return new Promise((resolve) => {
-      const cleanUp = () => {
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
         chan.removeEventListener('bufferedamountlow', handleLow);
         chan.removeEventListener('close', handleClose);
-      };
-      const handleLow = () => {
-        cleanUp();
+        clearTimeout(timer);
         resolve();
       };
-      const handleClose = () => {
-        cleanUp();
-        resolve();
-      };
+      const handleLow = () => finish();
+      const handleClose = () => finish();
+      const timer = setTimeout(finish, timeoutMs);
       chan.addEventListener('bufferedamountlow', handleLow);
       chan.addEventListener('close', handleClose);
     });
+  };
+
+  // Throttle progress callbacks so a 1GB+ transfer (4000+ chunks) does not
+  // hammer React state updates. The final callback always fires.
+  let lastProgressAt = 0;
+  const maybeProgress = (offset, total) => {
+    const now = Date.now();
+    if (offset >= total || now - lastProgressAt >= 200) {
+      lastProgressAt = now;
+      onProgress(offset, total);
+    }
   };
 
   const sendLoop = async () => {
     let sentOffset = 0;
     if (onStatus) onStatus('Pipelining chunks...');
 
-    // Trigger initial prefetch
     startPrefetch();
 
     while (sentOffset < fileSize) {
-      const isOpen = isPeerJS ? conn.open : (channel && channel.readyState === 'open');
-      if (!isOpen) {
-        console.warn('[P2P] Connection closed during send loop.');
-        break;
+      if (cancelled) return;
+      if (!isOpen()) {
+        fail('Connection lost before the file finished sending. The receiver may have closed the tab or dropped offline.');
+        return;
       }
 
       if (channel && channel.bufferedAmount > BACKPRESSURE_THRESHOLD) {
         if (onStatus) onStatus('Throttling transfer (network buffer full)...');
-        await waitLowBuffer(channel);
+        let lastDrainProgressAt = Date.now();
+        let prevBuffered = channel.bufferedAmount;
+        while (channel.bufferedAmount > LOW_THRESHOLD) {
+          if (cancelled) return;
+          if (!isOpen()) {
+            fail('Connection lost while the network buffer was full.');
+            return;
+          }
+          await waitLowBuffer(channel, LOW_THRESHOLD);
+          if (channel.bufferedAmount < prevBuffered) {
+            prevBuffered = channel.bufferedAmount;
+            lastDrainProgressAt = Date.now();
+          } else if (Date.now() - lastDrainProgressAt > STALL_TIMEOUT_MS) {
+            fail(`Transfer stalled: no network progress for ${STALL_TIMEOUT_MS / 1000}s. Try a more stable connection, or share the file in smaller pieces.`);
+            return;
+          }
+        }
         if (onStatus) onStatus('Streaming chunks (buffer drained)...');
-        continue;
       }
 
       if (prefetchQueue.length === 0) {
-        break;
+        if (sentOffset < fileSize) {
+          fail('Chunk pipeline exhausted before end of file.');
+        }
+        return;
       }
 
       const chunkPromise = prefetchQueue.shift();
-      
+
       // Immediately queue another slice read to keep pipeline full
       startPrefetch();
 
@@ -178,18 +229,41 @@ export const sendFileChunks = (file, conn, onProgress, onStatus) => {
         const buf = await chunkPromise;
         if (!buf) continue;
 
+        if (!isOpen()) {
+          fail('Connection lost before the file finished sending.');
+          return;
+        }
+
         sendMsg(buf);
         sentOffset += buf.byteLength;
-        onProgress(sentOffset, fileSize);
+        maybeProgress(sentOffset, fileSize);
       } catch (err) {
         console.error('[P2P] Send error:', err);
-        if (onStatus) onStatus('Error sending chunk.');
-        break;
+        fail(`Failed to read or send file data: ${err?.message || err}`);
+        return;
       }
     }
 
-    const isOpen = isPeerJS ? conn.open : (channel && channel.readyState === 'open');
-    if (isOpen && sentOffset >= fileSize) {
+    // Wait for the SCTP send buffer to flush completely before declaring
+    // completion, so the last few MB are never cut off if the user navigates away.
+    if (channel && channel.bufferedAmount > 0 && isOpen()) {
+      if (onStatus) onStatus('Flushing final bytes...');
+      let lastDrainProgressAt = Date.now();
+      let prevBuffered = channel.bufferedAmount;
+      while (channel.bufferedAmount > 0 && isOpen()) {
+        // eslint-disable-next-line no-await-in-loop
+        await waitLowBuffer(channel, 0, DRAIN_POLL_MS);
+        if (channel.bufferedAmount < prevBuffered) {
+          prevBuffered = channel.bufferedAmount;
+          lastDrainProgressAt = Date.now();
+        } else if (Date.now() - lastDrainProgressAt > STALL_TIMEOUT_MS) {
+          fail(`Transfer stalled while flushing final bytes (${STALL_TIMEOUT_MS / 1000}s timeout).`);
+          return;
+        }
+      }
+    }
+
+    if (isOpen() && sentOffset >= fileSize) {
       sendMsg({ type: 'TRANSFER_COMPLETE' });
       onProgress(fileSize, fileSize);
       if (onStatus) onStatus('Transfer complete!');
@@ -197,6 +271,9 @@ export const sendFileChunks = (file, conn, onProgress, onStatus) => {
   };
 
   sendLoop();
+  return () => {
+    cancelled = true;
+  };
 };
 
 /** Create a raw WebRTC RTCPeerConnection for offline direct sharing */

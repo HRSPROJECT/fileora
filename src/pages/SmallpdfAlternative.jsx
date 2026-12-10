@@ -235,7 +235,7 @@ export default function SmallpdfAlternative() {
                 className="tool-hover-card"
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: '11px', fontWeight: 700, background: 'var(--bg-tertiary)', color: '#6EE7B7', padding: '2px 8px', borderRadius: '4px', border: '1px solid var(--border-color)' }}>{t.badge}</span>
+                  <span style={{ fontSize: '11px', fontWeight: 700, background: 'var(--bg-tertiary)', color: 'var(--accent-primary)', padding: '2px 8px', borderRadius: '4px', border: '1px solid var(--border-color)' }}>{t.badge}</span>
                   <span style={{ color: 'var(--text-tertiary)' }}><ArrowRight size={14} /></span>
                 </div>
                 <h3 style={{ fontSize: '1.1rem', fontWeight: 600, color: 'var(--text-primary)', marginTop: '4px' }}>{t.title}</h3>

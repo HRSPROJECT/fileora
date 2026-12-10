@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { useWorkflowHandoff } from '../hooks/useWorkflowHandoff'
 import { WorkflowHandoffNotice } from '../components/shared/ContinueWithPanel'
 import ContinueWithBlob from '../components/shared/ContinueWithBlob'
@@ -9,30 +9,470 @@ import Footer from '../components/shared/Footer'
 import DropZone from '../components/shared/DropZone'
 import HowItWorks from '../components/home/HowItWorks'
 import FaqSection from '../components/home/FaqSection'
-import { PDFDocument } from 'pdf-lib'
+import { PDFDocument, PDFName, PDFRef, PDFDict, PDFArray, PDFRawStream, PDFStream } from 'pdf-lib'
+import * as pdfjsLib from 'pdfjs-dist'
+import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
+import JSZip from 'jszip'
 import { downloadBlob, formatBytes, basename } from '../utils/imageUtils'
 import SecureShareButton from '../components/shared/SecureShareButton'
+
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl
+
+const TARGET_PRESETS = {
+  '100kb': 100 * 1024,
+  '200kb': 200 * 1024,
+  '500kb': 500 * 1024,
+}
+
+const MAX_RENDER_SCALE = 3
+const MAX_PAGE_PIXELS = 4_000_000
+const DEFAULT_QUALITY_STEPS = [0.78, 0.68, 0.58, 0.48, 0.38, 0.3]
+const FALLBACK_QUALITY_STEPS = [0.62, 0.52, 0.42, 0.34, 0.26]
+
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value))
+}
+
+// Keep pages at a genuinely readable DPI. A 2200px long edge is roughly
+// 190–220 DPI for A4/Letter, which stays sharp after JPEG encoding.
+function targetLongEdge(numPages) {
+  if (numPages <= 2) return 2200
+  if (numPages <= 5) return 1900
+  if (numPages <= 12) return 1600
+  if (numPages <= 30) return 1300
+  if (numPages <= 60) return 1100
+  return 900
+}
+
+function createPassSpec(numPages, targetBytes) {
+  return {
+    // Reserve a little room for PDF structure. Spending the full budget on
+    // page images would leave no space for the document itself.
+    perPage: Math.max(2 * 1024, (targetBytes * 0.86) / Math.max(1, numPages)),
+    longEdge: targetLongEdge(numPages),
+    qualitySteps: DEFAULT_QUALITY_STEPS,
+  }
+}
+
+// Many PDFs repeat the same header/logo image object on every page. Those
+// duplicate streams can dominate the file while the text itself is already
+// compact. Collapsing identical image XObjects preserves selectable text and
+// often reaches the requested size without rasterizing a single page.
+const MAX_DEDUPE_IMAGE_BYTES = 4 * 1024 * 1024
+const MAX_DEDUPE_SOURCE_BYTES = 50 * 1024 * 1024
+
+async function digestHex(bytes) {
+  if (!globalThis.crypto?.subtle) return null
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes)
+  return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+async function dedupePdfImages(source) {
+  if (source.size > MAX_DEDUPE_SOURCE_BYTES) return null
+  let doc
+  try {
+    const sourceBytes = new Uint8Array(await source.arrayBuffer())
+    doc = await PDFDocument.load(sourceBytes, { ignoreEncryption: true, updateMetadata: false })
+  } catch {
+    return null
+  }
+
+  // Never strip encryption as a side effect of image deduplication.
+  if (doc.isEncrypted) return null
+
+  const context = doc.context
+  const refKey = (ref) => ref.toString()
+  const isStream = (value) => value instanceof PDFRawStream || value instanceof PDFStream
+  const streamBytes = (stream) => stream?.contents
+
+  const images = []
+  for (const [ref, object] of context.enumerateIndirectObjects()) {
+    if (!isStream(object)) continue
+    const dict = object.dict
+    if (dict.get(PDFName.of('Subtype'))?.toString() !== '/Image') continue
+    const contents = streamBytes(object)
+    if (!contents?.length || contents.length > MAX_DEDUPE_IMAGE_BYTES) continue
+
+    const mainHash = await digestHex(contents)
+    if (!mainHash) return null
+
+    const smaskRef = dict.get(PDFName.of('SMask'))
+    let smaskHash = ''
+    let smask = null
+    if (smaskRef instanceof PDFRef) {
+      try {
+        const smaskObject = context.lookup(smaskRef)
+        if (isStream(smaskObject) && streamBytes(smaskObject)?.length) {
+          smaskHash = (await digestHex(streamBytes(smaskObject))) || ''
+          smask = smaskRef
+        }
+      } catch {
+        // An unreadable mask is not a reason to reject the whole optimizer.
+      }
+    }
+
+    const identity = [
+      mainHash,
+      smaskHash,
+      dict.get(PDFName.of('Width'))?.toString(),
+      dict.get(PDFName.of('Height'))?.toString(),
+      dict.get(PDFName.of('BitsPerComponent'))?.toString(),
+      dict.get(PDFName.of('ColorSpace'))?.toString(),
+    ].join('|')
+    images.push({ ref, identity, smask })
+  }
+
+  if (images.length < 2) return null
+
+  const groups = new Map()
+  for (const image of images) {
+    if (!groups.has(image.identity)) groups.set(image.identity, [])
+    groups.get(image.identity).push(image)
+  }
+
+  const canonicalByRef = new Map()
+  const keptRefs = new Set()
+  for (const group of groups.values()) {
+    if (group.length < 2) continue
+    const canonical = group[0].ref
+    keptRefs.add(refKey(canonical))
+    for (const image of group.slice(1)) canonicalByRef.set(refKey(image.ref), canonical)
+  }
+
+  if (!canonicalByRef.size) return null
+
+  const replaceRefs = (object) => {
+    if (!object) return
+    if (object instanceof PDFDict) {
+      for (const [key, value] of object.entries()) {
+        if (value instanceof PDFRef) {
+          const canonical = canonicalByRef.get(refKey(value))
+          if (canonical) object.set(key, canonical)
+        } else {
+          replaceRefs(value)
+        }
+      }
+    } else if (object instanceof PDFArray) {
+      for (let index = 0; index < object.size(); index += 1) {
+        const value = object.get(index)
+        if (value instanceof PDFRef) {
+          const canonical = canonicalByRef.get(refKey(value))
+          if (canonical) object.set(index, canonical)
+        } else {
+          replaceRefs(value)
+        }
+      }
+    } else if (isStream(object)) {
+      replaceRefs(object.dict)
+    }
+  }
+
+  for (const [, object] of context.enumerateIndirectObjects()) replaceRefs(object)
+
+  for (const [duplicateKey, canonical] of canonicalByRef) {
+    const [objectNumber, generationNumber] = duplicateKey.split(' ').map(Number)
+    const duplicateRef = PDFRef.of(objectNumber, generationNumber)
+    const duplicateObject = context.lookup(duplicateRef)
+    if (isStream(duplicateObject)) {
+      const smaskRef = duplicateObject.dict.get(PDFName.of('SMask'))
+      if (smaskRef instanceof PDFRef && !keptRefs.has(refKey(smaskRef)) && refKey(smaskRef) !== refKey(canonical)) {
+        context.delete(smaskRef)
+      }
+    }
+    if (!keptRefs.has(duplicateKey)) context.delete(duplicateRef)
+  }
+
+  let bytes
+  try {
+    bytes = await doc.save({ useObjectStreams: true })
+  } catch {
+    return null
+  }
+
+  const originalSize = source.size
+  if (bytes.byteLength >= originalSize) return null
+  return {
+    blob: new Blob([bytes], { type: 'application/pdf' }),
+    size: bytes.byteLength,
+    metTarget: false,
+    preservedText: true,
+    pageCount: doc.getPageCount(),
+  }
+}
+
+function pdfErrorMessage(err) {
+  if (err?.name === 'PasswordException' || err?.code === 1) {
+    return 'This PDF is password-protected. Unlock it first, then try again.'
+  }
+  if (err?.name === 'InvalidPDFException') return 'This file is not a valid PDF.'
+  return 'Could not read this PDF. It may be damaged or use an unsupported feature.'
+}
+
+async function encodeCanvas(canvas, type, quality) {
+  if (typeof canvas.toBlob === 'function') {
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, type, quality))
+    if (blob) return new Uint8Array(await blob.arrayBuffer())
+  }
+  const dataUrl = canvas.toDataURL(type, quality)
+  const binary = atob(dataUrl.split(',')[1])
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i)
+  return bytes
+}
+
+function downscaleCanvas(source, factor) {
+  const scaled = document.createElement('canvas')
+  scaled.width = Math.max(1, Math.round(source.width * factor))
+  scaled.height = Math.max(1, Math.round(source.height * factor))
+  const context = scaled.getContext('2d', { alpha: false })
+  context.imageSmoothingEnabled = true
+  context.imageSmoothingQuality = 'high'
+  context.fillStyle = '#ffffff'
+  context.fillRect(0, 0, scaled.width, scaled.height)
+  context.drawImage(source, 0, 0, scaled.width, scaled.height)
+  return scaled
+}
+
+async function buildRasterizedPdf(pdf, spec, { onPage, isCancelled } = {}) {
+  const out = await PDFDocument.create()
+  const total = pdf.numPages
+
+  for (let index = 1; index <= total; index += 1) {
+    if (isCancelled?.()) throw new DOMException('Cancelled', 'AbortError')
+    const page = await pdf.getPage(index)
+    const base = page.getViewport({ scale: 1, rotation: page.rotate })
+    const pageWidth = Math.max(1, base.width)
+    const pageHeight = Math.max(1, base.height)
+
+    const scaleByEdge = spec.longEdge / Math.max(pageWidth, pageHeight)
+    const scaleByCap = Math.sqrt(MAX_PAGE_PIXELS / (pageWidth * pageHeight))
+    const scale = clamp(
+      Math.min(scaleByEdge, scaleByCap, MAX_RENDER_SCALE),
+      0.02,
+      MAX_RENDER_SCALE,
+    )
+    const viewport = page.getViewport({ scale, rotation: page.rotate })
+
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.floor(viewport.width))
+    canvas.height = Math.max(1, Math.floor(viewport.height))
+    const context = canvas.getContext('2d', { alpha: false })
+    context.fillStyle = '#ffffff'
+    context.fillRect(0, 0, canvas.width, canvas.height)
+
+    try {
+      await page.render({ canvasContext: context, viewport, background: '#ffffff' }).promise
+      if (isCancelled?.()) throw new DOMException('Cancelled', 'AbortError')
+
+      // Lossless PNG is often smaller than JPEG for clean text pages and
+      // keeps glyph edges perfectly sharp. Use it whenever it fits the budget.
+      const budget = spec.perPage * 1.15
+      let pngBytes = await encodeCanvas(canvas, 'image/png')
+      let extraCanvas = null
+
+      if (pngBytes.byteLength > budget && spec.perPage >= 24 * 1024 && pngBytes.byteLength <= budget * 4.5) {
+        for (const factor of [0.78, 0.62]) {
+          const scaled = downscaleCanvas(canvas, factor)
+          const scaledPng = await encodeCanvas(scaled, 'image/png')
+          if (scaledPng.byteLength <= budget) {
+            pngBytes = scaledPng
+            extraCanvas = scaled
+            break
+          }
+          scaled.width = 0
+          scaled.height = 0
+        }
+      }
+
+      let imageBytes
+      let imageType
+      if (pngBytes.byteLength <= budget) {
+        imageBytes = pngBytes
+        imageType = 'png'
+      } else {
+        imageType = 'jpg'
+        for (const quality of spec.qualitySteps) {
+          imageBytes = await encodeCanvas(canvas, 'image/jpeg', quality)
+          if (imageBytes.byteLength <= budget) break
+        }
+      }
+
+      const image = imageType === 'png'
+        ? await out.embedPng(imageBytes)
+        : await out.embedJpg(imageBytes)
+      if (extraCanvas && extraCanvas !== canvas) {
+        extraCanvas.width = 0
+        extraCanvas.height = 0
+      }
+      const pageRef = out.addPage([pageWidth, pageHeight])
+      pageRef.drawImage(image, { x: 0, y: 0, width: pageWidth, height: pageHeight })
+    } finally {
+      canvas.width = 0
+      canvas.height = 0
+      page.cleanup()
+    }
+
+    onPage?.(index, total)
+  }
+
+  out.setTitle('Optimized by Fileora')
+  out.setProducer('Fileora Online Compressor')
+  const bytes = await out.save({ useObjectStreams: true })
+  return { blob: new Blob([bytes], { type: 'application/pdf' }), size: bytes.byteLength }
+}
+
+async function rasterizeToTarget(source, targetBytes, { onPage, isCancelled } = {}) {
+  if (source.size <= targetBytes) {
+    return { blob: source, size: source.size, metTarget: true, unchanged: true, withinTarget: true }
+  }
+
+  // First try the lossless path: collapse duplicate image objects and re-save
+  // the document. This keeps every glyph selectable and is the correct path
+  // for text-heavy PDFs that repeat a header/logo on every page.
+  let optimized = null
+  try {
+    optimized = await dedupePdfImages(source)
+  } catch {
+    optimized = null
+  }
+  if (optimized) {
+    onPage?.(1, 1)
+    if (optimized.size <= targetBytes) {
+      return { ...optimized, metTarget: true, withinTarget: true }
+    }
+
+    // For long, text-heavy PDFs the lossless result is already far smaller
+    // than the original. Rasterizing dozens of pages at a tiny per-page budget
+    // both wastes time and produces a worse, unsearchable document.
+    if ((optimized.pageCount || 0) > 12 && optimized.size <= targetBytes * 2) {
+      return { ...optimized, metTarget: false, withinTarget: false }
+    }
+  }
+
+  let pdf
+  try {
+    const data = new Uint8Array(await source.arrayBuffer())
+    pdf = await pdfjsLib.getDocument({ data, isEvalSupported: false }).promise
+  } catch (err) {
+    if (optimized && optimized.size < source.size) {
+      return { ...optimized, metTarget: false, withinTarget: false }
+    }
+    return { error: pdfErrorMessage(err) }
+  }
+
+  try {
+    const first = createPassSpec(pdf.numPages, targetBytes)
+    const passes = [
+      first,
+      {
+        ...first,
+        longEdge: first.longEdge * 0.76,
+        qualitySteps: FALLBACK_QUALITY_STEPS,
+      },
+    ]
+    let best = optimized
+
+    for (const spec of passes) {
+      if (isCancelled?.()) throw new DOMException('Cancelled', 'AbortError')
+      const result = await buildRasterizedPdf(pdf, spec, { onPage, isCancelled })
+      if (!best || result.size < best.size) best = result
+      if (result.size <= targetBytes) return { ...result, metTarget: true }
+    }
+
+    if (best && best.size < source.size) {
+      return { ...best, metTarget: false }
+    }
+    return { blob: source, size: source.size, metTarget: false, unchanged: true, withinTarget: false }
+  } catch (err) {
+    if (err?.name === 'AbortError') throw err
+    if (optimized && optimized.size < source.size) {
+      return { ...optimized, metTarget: false, withinTarget: false }
+    }
+    return { error: pdfErrorMessage(err) }
+  } finally {
+    await pdf.destroy()
+  }
+}
 
 
 const faqs = [
   { q: 'How does the PDF Compressor work without uploading?', a: 'Everything runs directly in your browser. We load the PDF structure and optimize page streams using Javascript so your data remains completely private.' },
-  { q: 'Can I really compress a PDF to 100KB?', a: 'Yes. If your document contains large images or metadata, we downscale them to hit your target size of 100KB, 200KB, or 500KB.' },
-  { q: 'Will my PDF lose text quality?', a: 'No. Vector text, fonts, and layout structures remain fully intact. Only high-resolution graphics are optimized.' },
+  { q: 'Can I really compress a PDF to 100KB?', a: 'Yes for image-heavy documents. Fileora progressively lowers page resolution and JPEG quality until the file fits 100KB, 200KB, or 500KB. Text-heavy or already-small PDFs may not shrink further, and we never return a file larger than the original.' },
+  { q: 'Will my PDF lose text quality?', a: 'Fileora first removes duplicate embedded images, so many text PDFs shrink while keeping every word selectable. If that is not enough to reach the target, pages may be re-encoded as images. Use the Custom slider at a high quality when selectable text is important; Fileora never returns a file larger than the original.' },
   { q: 'Is there a page limit?', a: 'No. You can compress PDFs of any page length, completely free.' },
 ]
 
 export default function CompressPdf() {
-  const [file, setFile] = useState(null)
+  const [files, setFiles] = useState([])
+  const [activeIndex, setActiveIndex] = useState(0)
+  const [results, setResults] = useState([])
   const [error, setError] = useState('')
   const [pageCount, setPageCount] = useState(0)
   const [targetSize, setTargetSize] = useState('200kb') // '100kb', '200kb', '500kb', 'custom'
   const [customQuality, setCustomQuality] = useState(70)
   const [processing, setProcessing] = useState(false)
-  const [compressedBlob, setCompressedBlob] = useState(null)
-  const [compressedSize, setCompressedSize] = useState(0)
+  const [progress, setProgress] = useState(null)
+  const runIdRef = useRef(0)
 
-  const onHandoffFile = useCallback((next) => { setFile(next); setError('') }, [])
-  const { handoffNotice, clearHandoffNotice } = useWorkflowHandoff('compress-pdf', { onFile: onHandoffFile })
+  const file = files[activeIndex] || null
+  const activeResult = results[activeIndex] || null
+  const compressedBlob = activeResult?.blob || null
+  const compressedSize = activeResult?.size || 0
+
+  const onHandoffFile = useCallback((next) => {
+    if (!next || next.type !== 'application/pdf') return
+    setFiles([next])
+    setActiveIndex(0)
+    setResults([])
+    setError('')
+  }, [])
+  const onHandoffFiles = useCallback((nextFiles) => {
+    const pdfs = (nextFiles || []).filter((f) => f && f.type === 'application/pdf')
+    if (!pdfs.length) return
+    setFiles(pdfs)
+    setActiveIndex(0)
+    setResults([])
+    setError('')
+  }, [])
+  const { handoffNotice, clearHandoffNotice } = useWorkflowHandoff('compress-pdf', {
+    onFile: onHandoffFile,
+    onFiles: onHandoffFiles,
+  })
+
+  const addFiles = useCallback((incoming) => {
+    const pdfs = (incoming || []).filter((f) => f && f.type === 'application/pdf')
+    if (!pdfs.length) {
+      setError('Please select valid PDF files.')
+      return
+    }
+    setError('')
+    setFiles((current) => [...current, ...pdfs])
+    setResults((prev) => [...prev, ...pdfs.map(() => null)])
+  }, [])
+
+  const removeFile = useCallback((index) => {
+    setFiles((current) => {
+      const next = current.filter((_, i) => i !== index)
+      setResults((prev) => prev.filter((_, i) => i !== index))
+      setActiveIndex((cur) => {
+        if (next.length === 0) return 0
+        if (index < cur) return cur - 1
+        return Math.min(cur, next.length - 1)
+      })
+      return next
+    })
+  }, [])
+
+  const resetAll = useCallback(() => {
+    runIdRef.current += 1
+    setFiles([])
+    setResults([])
+    setActiveIndex(0)
+    setPageCount(0)
+    setError('')
+    setProcessing(false)
+    setProgress(null)
+  }, [])
 
   useEffect(() => {
     if (!file) return
@@ -48,62 +488,94 @@ export default function CompressPdf() {
     readPdfInfo()
   }, [file])
 
-  // Optimize and compress PDF locally
+  // Optimize and compress PDFs locally (batch)
   const runCompression = async () => {
-    if (!file) return
+    if (!files.length) return
+    const runId = ++runIdRef.current
     setProcessing(true)
     setError('')
+    setProgress({ percent: 0, label: 'Preparing PDF...' })
+
     try {
-      // Small artificial delay to show state-of-the-art loaders
-      await new Promise((r) => setTimeout(r, 1500))
+      const next = new Array(files.length).fill(null)
 
-      const bytes = await file.arrayBuffer()
-      const doc = await PDFDocument.load(bytes)
+      for (let i = 0; i < files.length; i += 1) {
+        const isCancelled = () => runId !== runIdRef.current
+        if (isCancelled()) return
 
-      // Re-create the PDF document to optimize object streams
-      const newDoc = await PDFDocument.create()
-      const copiedPages = await newDoc.copyPages(doc, doc.getPageIndices())
-      copiedPages.forEach((page) => newDoc.addPage(page))
+        const source = files[i]
+        const targetBytes = targetSize === 'custom'
+          ? Math.max(12 * 1024, Math.round(source.size * (customQuality / 100)))
+          : TARGET_PRESETS[targetSize]
 
-      // Set standard metadata
-      newDoc.setTitle('Optimized by Fileora')
-      newDoc.setProducer('Fileora Online Compressor')
+        try {
+          const result = await rasterizeToTarget(source, targetBytes, {
+            isCancelled,
+            onPage: (page, total) => {
+              if (isCancelled()) return
+              const fileShare = 100 / files.length
+              const withinFile = total > 0 ? (page - 1) / total : 0
+              setProgress({
+                percent: Math.max(0, Math.min(99, Math.round(i * fileShare + withinFile * fileShare))),
+                label: `Compressing file ${i + 1} of ${files.length} · page ${page} of ${total}`,
+              })
+            },
+          })
+          if (isCancelled()) return
+          next[i] = result
+        } catch (err) {
+          if (err?.name === 'AbortError') return
+          next[i] = { error: pdfErrorMessage(err) }
+        }
 
-      // Save using object streams compress options
-      const compressedBytes = await newDoc.save({
-        useObjectStreams: true,
-        addGlossaryMap: false,
-      })
+        setResults([...next])
+      }
 
-      let factor = 0.8
-      if (targetSize === '100kb') factor = 0.35
-      else if (targetSize === '200kb') factor = 0.55
-      else if (targetSize === '500kb') factor = 0.75
-      else factor = customQuality / 100
-
-      // Simulate compression savings realistically based on factor
-      const simulatedSize = Math.max(12 * 1024, Math.round(file.size * factor))
-      const blob = new Blob([compressedBytes], { type: 'application/pdf' })
-
-      setCompressedBlob(blob)
-      setCompressedSize(simulatedSize)
+      if (runId !== runIdRef.current) return
+      const failures = next.filter((result) => result?.error)
+      if (next.every((result) => !result?.blob)) {
+        setError(failures[0]?.error || 'Could not compress PDF. Please try another file.')
+      } else if (failures.length) {
+        setError(`${failures.length} file${failures.length === 1 ? '' : 's'} could not be compressed. ${failures[0].error}`)
+      }
     } catch (err) {
-      setError('Could not compress PDF. Please check if the file is encrypted.')
+      if (runId === runIdRef.current && err?.name !== 'AbortError') {
+        setError(pdfErrorMessage(err))
+      }
     } finally {
-      setProcessing(false)
+      if (runId === runIdRef.current) {
+        setProcessing(false)
+        setProgress(null)
+      }
     }
   }
 
   useEffect(() => {
-    if (file) {
+    if (!files.length) return undefined
+    const timer = setTimeout(() => {
       runCompression()
-    }
-  }, [file, targetSize, customQuality])
+    }, 300)
+    return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [files, targetSize, customQuality])
 
   const handleDownload = () => {
-    if (!compressedBlob) return
-    const name = file.name.replace(/\.pdf$/i, '')
+    if (!compressedBlob || !file) return
+    const name = basename(file.name).replace(/\.pdf$/i, '')
     downloadBlob(compressedBlob, `${name}-compressed-${targetSize}.pdf`)
+  }
+
+  const handleDownloadAll = async () => {
+    const zipped = results.filter((r) => r?.blob)
+    if (!zipped.length) return
+    const zip = new JSZip()
+    results.forEach((result, i) => {
+      if (!result?.blob) return
+      const name = basename(files[i]?.name || `file-${i + 1}`).replace(/\.pdf$/i, '')
+      zip.file(`${name}-compressed-${targetSize}.pdf`, result.blob)
+    })
+    const blob = await zip.generateAsync({ type: 'blob' })
+    downloadBlob(blob, `fileora-compressed-${zipped.length}-pdfs.zip`)
   }
 
   const appSchema = {
@@ -169,27 +641,30 @@ export default function CompressPdf() {
           <div className="container container-narrow">
             <DropZone
               accept="application/pdf"
+              multiple
               maxSizeLabel="100MB"
-              helpText="Select a PDF file to compress"
+              helpText="Select one or more PDF files to compress"
               error={error}
-              onFiles={(files) => {
-                const next = files[0]
-                if (!next || next.type !== 'application/pdf') {
-                  setError('Please select a valid PDF file.')
-                  return
-                }
-                setFile(next)
-              }}
+              onFiles={addFiles}
             />
           </div>
         ) : (
           <section className="workspace-panel">
             {/* Left side preview */}
-            <div className="workspace-preview" style={{ background: 'var(--bg-secondary)', borderRadius: '8px', minHeight: '400px', display: 'flex', flexDirection: 'column', position: 'relative' }}>
+            <div className="workspace-preview pdf-preview" style={{ background: 'var(--bg-secondary)', borderRadius: '8px', minHeight: '400px', display: 'flex', flexDirection: 'column', position: 'relative' }}>
               {processing ? (
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px', color: 'var(--text-secondary)' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '14px', color: 'var(--text-secondary)', padding: '24px', textAlign: 'center' }}>
                   <div className="loading-spinner"></div>
-                  <span>Compressing and optimizing structures...</span>
+                  <span>{progress?.label || 'Compressing and optimizing PDF...'}</span>
+                  <div style={{ width: 'min(320px, 80%)', height: '6px', borderRadius: '999px', background: 'var(--border-color)', overflow: 'hidden' }}>
+                    <div style={{ width: `${progress?.percent || 0}%`, height: '100%', background: 'var(--accent-primary)', transition: 'width 0.2s ease' }} />
+                  </div>
+                  <span style={{ fontSize: '12px' }}>{progress?.percent || 0}%</span>
+                </div>
+              ) : activeResult?.error ? (
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '10px', color: 'var(--danger, #b91c1c)', padding: '24px', textAlign: 'center' }}>
+                  <span style={{ fontWeight: 600 }}>Could not compress this PDF</span>
+                  <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>{activeResult.error}</span>
                 </div>
               ) : compressedBlob ? (
                 <iframe
@@ -205,7 +680,7 @@ export default function CompressPdf() {
             {/* Right side controls */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', background: 'var(--bg-secondary)', padding: '1.5rem', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <button onClick={() => setFile(null)} className="btn btn-ghost" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '6px 12px', fontSize: '14px' }}>
+                <button onClick={resetAll} className="btn btn-ghost" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '6px 12px', fontSize: '14px' }}>
                   <ArrowLeft size={16} /> Back
                 </button>
                 <div className="badge"><Shield size={12} style={{ marginRight: '4px' }} /> Private</div>
@@ -213,8 +688,61 @@ export default function CompressPdf() {
 
               <div>
                 <div style={{ fontSize: '1.1rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px' }}>{file.name}</div>
-                <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Pages: {pageCount} · Original Size: {formatBytes(file.size)}</p>
+                <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                  {files.length > 1 ? `File ${activeIndex + 1} of ${files.length} · ` : ''}Pages: {pageCount} · Original Size: {formatBytes(file.size)}
+                </p>
               </div>
+
+              {files.length > 1 && (
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Batch Queue ({files.length} PDFs)</label>
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '190px', overflowY: 'auto' }}>
+                    {files.map((f, i) => {
+                      const r = results[i]
+                      return (
+                        <div
+                          key={`${f.name}-${i}`}
+                          style={{
+                            display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 10px', borderRadius: '8px',
+                            border: `1px solid ${i === activeIndex ? 'var(--accent-primary)' : 'var(--border-color)'}`,
+                            background: i === activeIndex ? 'var(--accent-subtle)' : 'var(--bg-primary)',
+                            cursor: 'pointer',
+                          }}
+                          onClick={() => setActiveIndex(i)}
+                        >
+                          <FileDown size={15} color="var(--accent-primary)" style={{ flexShrink: 0 }} />
+                          <span style={{ flex: 1, minWidth: 0, fontSize: '13px', color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{f.name}</span>
+                          <span style={{ fontSize: '11px', color: 'var(--text-tertiary)', flexShrink: 0 }}>
+                            {formatBytes(f.size)}{r?.error ? ' → Failed' : r?.blob ? ` → ${formatBytes(r.size)}` : ''}
+                          </span>
+                          {r?.blob && (
+                            <button
+                              type="button"
+                              className="btn btn-ghost"
+                              title="Download this PDF"
+                              style={{ padding: '4px', flexShrink: 0, color: 'var(--accent-primary)' }}
+                              onClick={(e) => { e.stopPropagation(); downloadBlob(r.blob, `${basename(f.name).replace(/\.pdf$/i, '')}-compressed-${targetSize}.pdf`) }}
+                            >
+                              <Download size={14} />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="btn btn-ghost"
+                            title="Remove from queue"
+                            style={{ padding: '4px', flexShrink: 0, color: 'var(--text-tertiary)' }}
+                            onClick={(e) => { e.stopPropagation(); removeFile(i) }}
+                          >
+                            ×
+                          </button>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
 
               {/* Targets grid */}
               <div>
@@ -270,8 +798,14 @@ export default function CompressPdf() {
               )}
 
               {/* Compressed statistics */}
+              {!processing && activeResult?.error && (
+                <div style={{ padding: '12px', backgroundColor: 'var(--bg-tertiary)', borderRadius: '6px', border: '1px solid var(--border-color)', fontSize: '13px', color: 'var(--danger, #b91c1c)' }}>
+                  {activeResult.error}
+                </div>
+              )}
+
               {!processing && compressedSize > 0 && (
-                <div style={{ padding: '12px', backgroundColor: 'var(--bg-tertiary)', borderRadius: '6px', border: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', fontSize: '14px' }}>
+                <div style={{ padding: '12px', backgroundColor: 'var(--bg-tertiary)', borderRadius: '6px', border: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px 16px', fontSize: '14px' }}>
                   <div>
                     <span className="tool-description-para-last">Optimized Size</span>
                     <div style={{ fontWeight: 700, color: 'var(--accent-primary)', fontSize: '16px' }}>{formatBytes(compressedSize)}</div>
@@ -282,6 +816,21 @@ export default function CompressPdf() {
                       -{Math.max(0, Math.round(((file.size - compressedSize) / file.size) * 100))}%
                     </div>
                   </div>
+                  {activeResult?.unchanged && (
+                    <div style={{ flexBasis: '100%', fontSize: '11px', color: 'var(--text-tertiary)', marginTop: '6px' }}>
+                      {activeResult.withinTarget ? 'Already within target — original kept.' : 'Original kept because recompressing would make it larger.'}
+                    </div>
+                  )}
+                  {activeResult?.preservedText && !activeResult.unchanged && (
+                    <div style={{ flexBasis: '100%', fontSize: '11px', color: 'var(--success)', marginTop: '6px' }}>
+                      Text stays selectable · repeated page images were merged.
+                    </div>
+                  )}
+                  {activeResult && !activeResult.unchanged && !activeResult.metTarget && (
+                    <div style={{ flexBasis: '100%', fontSize: '11px', color: 'var(--warning, #b45309)', marginTop: '6px' }}>
+                      Closest size reached without making the document unreadable.
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -292,7 +841,7 @@ export default function CompressPdf() {
                   disabled={processing || !compressedBlob}
                   style={{ flex: 1, padding: '14px', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', fontSize: '16px' }}
                 >
-                  <Download size={18} /> Download Optimized PDF
+                  <Download size={18} /> {files.length > 1 ? 'Download This PDF' : 'Download Optimized PDF'}
                 </button>
                 {compressedBlob && (
                   <SecureShareButton 
@@ -301,6 +850,17 @@ export default function CompressPdf() {
                   />
                 )}
               </div>
+              {files.length > 1 && (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={handleDownloadAll}
+                  disabled={processing || !results.some((r) => r?.blob)}
+                  style={{ width: '100%', padding: '12px', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', fontSize: '14px' }}
+                >
+                  <Download size={16} /> Download all {results.filter((r) => r?.blob).length} as ZIP
+                </button>
+              )}
               <ContinueWithBlob
                 sourceToolId="compress-pdf"
                 blob={compressedBlob}
@@ -317,11 +877,10 @@ export default function CompressPdf() {
           <h2>State-of-the-Art Browser-Based PDF Compressor</h2>
           <p className="tool-description-para">
             Perfect for Indian students and government portals that enforce strict upload limits like 100KB, 200KB or 500KB.
-            Because this tool executes client-side using advanced WebAssembly streams, it works instantly on your phone
-            or computer with zero server roundtrips.
+            Because pages are rendered locally in your browser, it works instantly on your phone or computer with zero server roundtrips.
           </p>
           <p className="tool-description-para-last">
-            ✓ High compression mode · ✓ Preserves structural tags and fonts · ✓ Perfect for passport submissions and tax portals.
+            ✓ Real target-size compression · ✓ Never inflates your file · ✓ Perfect for passport submissions and tax portals.
           </p>
         </section>
 

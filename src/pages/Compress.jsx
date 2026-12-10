@@ -13,7 +13,7 @@ const faqs = [
   { q: 'How much can I compress an image?', a: 'Up to 90% size reduction depending on format and quality settings.' },
   { q: 'Will compression reduce image quality?', a: 'Our smart compression minimizes visible quality loss. Use the comparison slider to see the difference.' },
   { q: 'Can I compress images for WhatsApp?', a: 'Yes. Compress below 1MB for best WhatsApp quality.' },
-  { q: 'What formats are supported?', a: 'JPEG, PNG, WebP, and AVIF up to 50MB.' },
+  { q: 'What formats are supported?', a: 'JPEG, PNG, WebP, and AVIF as input and output. Up to 50MB per image.' },
   { q: 'Is there a limit on how many images I can compress?', a: 'No limits. Compress as many as you want, completely free.' },
 ]
 
@@ -60,7 +60,7 @@ export default function Compress() {
     <div className="app-shell">
       <Navbar />
       <Helmet>
-        <title>Free Image Compressor Online — JPEG PNG WebP | Fileora</title>
+        <title>Free Image Compressor Online — JPEG PNG WebP AVIF | Fileora</title>
         <meta name="description" content="Compress JPEG, PNG, WebP and AVIF images online for free. Reduce image file sizes up to 90% without losing quality. Fast, browser-based, no signup." />
         <link rel="canonical" href="https://fileora.tech/compress" data-rh="true" />
 
@@ -68,7 +68,7 @@ export default function Compress() {
         <meta property="og:site_name" content="Fileora" />
         <meta property="og:type" content="website" />
         <meta property="og:url" content="https://fileora.tech/compress" />
-        <meta property="og:title" content="Free Image Compressor Online — JPEG PNG WebP | Fileora" />
+        <meta property="og:title" content="Free Image Compressor Online — JPEG PNG WebP AVIF | Fileora" />
         <meta property="og:description" content="Compress JPEG, PNG, WebP and AVIF images online for free. Reduce image file sizes up to 90% without losing quality. Fast, browser-based, no signup." />
         <meta property="og:image" content="https://fileora.tech/og-image.png" />
         <meta property="og:image:width" content="1200" />
@@ -80,7 +80,7 @@ export default function Compress() {
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:site" content="@fileora_tech" />
         <meta name="twitter:creator" content="@fileora_tech" />
-        <meta name="twitter:title" content="Free Image Compressor Online — JPEG PNG WebP | Fileora" />
+        <meta name="twitter:title" content="Free Image Compressor Online — JPEG PNG WebP AVIF | Fileora" />
         <meta name="twitter:description" content="Compress JPEG, PNG, WebP and AVIF images online for free. Reduce image file sizes up to 90% without losing quality. Fast, browser-based, no signup." />
         <meta name="twitter:image" content="https://fileora.tech/og-image.png" />
         <meta name="twitter:image:alt" content="Fileora - Free Online Privacy-First File Tools" />
@@ -103,14 +103,14 @@ export default function Compress() {
             without compromising visual clarity.
           </p>
           <p className="tool-description-para-last">
-            ✓ Target optimal mobile sizes (under 1MB for WhatsApp) · ✓ Convert formats during compression · ✓ Batch process multiple photos simultaneously in your browser.
+            ✓ Target optimal mobile sizes (under 1MB for WhatsApp) · ✓ Convert formats during compression · ✓ AVIF output for smallest files · ✓ Batch process multiple photos simultaneously in your browser.
           </p>
         </section>
 
         <HowItWorks steps={[
           ['Drop your images', 'Upload one image or a batch of images up to 50MB each.'],
-          ['Tune quality and format', 'Choose WebP, JPEG or PNG and preview the result instantly.'],
-          ['Download compressed files', 'Save each optimized image without anything leaving your device.'],
+          ['Tune quality and format', 'Choose WebP, JPEG, PNG or AVIF and preview the result instantly.'],
+          ['Download compressed files', 'Save each optimized image — or a ZIP of all of them — without anything leaving your device.'],
         ]} />
         <FaqSection faqs={faqs} />
 

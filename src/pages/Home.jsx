@@ -1,19 +1,20 @@
 import { Helmet } from 'react-helmet-async'
-import { Cpu, ShieldCheck, Zap } from 'lucide-react'
 import Navbar from '../components/shared/Navbar'
 import Footer from '../components/shared/Footer'
-import HeroSection from '../components/home/HeroSection'
-import TrustBar from '../components/home/TrustBar'
-import ToolsGrid from '../components/home/ToolsGrid'
-import HowItWorks from '../components/home/HowItWorks'
 import FaqSection from '../components/home/FaqSection'
+import FindToolCard from '../components/home/v2/FindToolCard'
+import DropCard from '../components/home/v2/DropCard'
+import QuickActions from '../components/home/v2/QuickActions'
+import RecentPanel from '../components/home/v2/RecentPanel'
+import FavoritesPanel from '../components/home/v2/FavoritesPanel'
+import ToolDeck from '../components/home/v2/ToolDeck'
 
 const faqs = [
   { q: 'Are my files safe on Fileora?', a: 'Yes. All processing happens in your browser. Files never leave your device.' },
   { q: 'Is Fileora completely free?', a: 'Yes. No signup, no subscription, no hidden limits. All tools are free forever.' },
   { q: 'Does Fileora work on mobile?', a: 'Yes. Fileora is fully optimised for mobile browsers on Android and iOS.' },
   { q: 'Do I need to install anything?', a: 'No. Everything runs in your browser. No software to install.' },
-  { q: 'What file formats does Fileora support?', a: 'JPEG, PNG, WebP, AVIF for images. PDF for document tools. More formats coming soon.' },
+  { q: 'What file formats does Fileora support?', a: 'Images: JPEG, PNG, WebP, AVIF and HEIC. Documents: PDF and DOCX (Word to PDF). Video: MP4, MOV and WebM. More formats are added regularly.' },
   { q: 'How does local processing work?', a: "Fileora uses modern web technologies like WebAssembly, HTML5 APIs, and client-side JavaScript. Instead of sending your PDF or image files to a cloud server where they could be logged or stored, your browser processes them locally using your computer's own CPU. Once processing is complete, the file is saved directly to your Downloads folder without ever crossing the internet." },
   { q: 'Is there a limit on file size or the number of conversions?', a: 'No, there are absolutely no file size limits or daily conversion thresholds on Fileora. Because we do not upload files to remote servers, we do not incur heavy bandwidth or cloud compute costs. This allows us to offer completely unlimited document compression, resizing, conversion, scanning, and editing tools to our users free of charge, forever.' },
   { q: 'Why is Fileora a better alternative to cloud-based PDF tools?', a: 'Cloud-based tools like iLovePDF, Smallpdf, or CamScanner require uploading your private files to their external servers. This poses significant privacy, data compliance, and security risks, especially for sensitive legal, financial, or personal documents. Fileora processes files inside your browser sandbox, meaning your data never leaves your physical device during compression, conversion, or editing. It is also faster since you do not have to wait for uploads or downloads.' },
@@ -44,11 +45,6 @@ const websiteSchema = {
   name: 'Fileora',
   url: 'https://fileora.tech',
   description: 'Free browser-based file tools. Privacy-first, no signup.',
-  potentialAction: {
-    '@type': 'SearchAction',
-    target: 'https://fileora.tech/compress?q={search_term_string}',
-    'query-input': 'required name=search_term_string'
-  }
 }
 
 const softwareSchema = {
@@ -59,11 +55,6 @@ const softwareSchema = {
   applicationCategory: 'UtilitiesApplication',
   operatingSystem: 'Any',
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-  aggregateRating: {
-    '@type': 'AggregateRating',
-    ratingValue: '4.8',
-    ratingCount: '127'
-  }
 }
 
 const faqSchema = {
@@ -109,81 +100,49 @@ export default function Home() {
         <script type="application/ld+json">{JSON.stringify(softwareSchema)}</script>
         <script type="application/ld+json">{JSON.stringify(faqSchema)}</script>
       </Helmet>
+
       <Navbar />
-      <main>
-        <HeroSection />
-        <TrustBar />
-        <ToolsGrid id="tools" />
-        <HowItWorks steps={[
-          ['Drop your file', 'Choose a file from your device or drag it into any tool workspace.'],
-          ['Process locally in your browser', 'Fileora uses WebAssembly and client-side APIs. Your file never uploads to our servers.'],
-          ['Download or continue', 'Save the result, or tap Continue with to open the next tool with your output already loaded.'],
-        ]} />
-        
-        {/* Technical Architecture Deep-dive Section */}
-        <section className="tech-section">
-          <div className="container">
-            <div className="section-heading">
-              <p className="eyebrow">Technical Architecture</p>
-              <h2>Private, sandboxed, and near-native local performance</h2>
-              <p>Under the hood of the browser engines powering your offline-first workflow — except P2P Share, which needs internet to pair devices.</p>
-            </div>
-            
-            <div className="tech-grid">
-              <div className="tech-card animate-fade-in">
-                <div className="tech-icon-wrap">
-                  <Cpu size={24} />
-                </div>
-                <h3>WebAssembly Engine</h3>
-                <p>
-                  We compile high-performance C++ and Rust libraries directly into sandboxed WebAssembly (Wasm) bytecode. This allows heavy document operations like PDF encryption, image compression, and character recognition to execute locally at <strong>near-native CPU speeds</strong> inside your browser.
-                </p>
-              </div>
+      <main className="fx-main">
+        <div className="fx-wrap">
+          <div className="fx-intro">
+            <span className="fx-intro-kicker">Fileora / private file workspace</span>
+            <p className="fx-intro-line">
+              Private by design. <strong>On-device AI</strong> where it helps.
+            </p>
+            <span className="fx-intro-status">Everything runs in this tab</span>
+          </div>
 
-              <div className="tech-card animate-fade-in">
-                <div className="tech-icon-wrap">
-                  <Zap size={24} />
-                </div>
-                <h3>Zero Upload Latency</h3>
-                <p>
-                  Traditional file tools waste precious time uploading multi-megabyte files to a distant cloud server and then waiting to download the completed result. Fileora reads your files directly from your physical drive into browser memory, delivering <strong>instantaneous, lag-free processing</strong>.
-                </p>
-              </div>
+          <div className="fx-workbench">
+            <FindToolCard />
+            <DropCard />
+          </div>
 
-              <div className="tech-card animate-fade-in">
-                <div className="tech-icon-wrap">
-                  <ShieldCheck size={24} />
+          <div className="fx-ticker" aria-hidden="true">
+            <div className="fx-ticker-track">
+              {[0, 1].map((group) => (
+                <div className="fx-ticker-group" key={group}>
+                  {['PDF', 'IMAGES', 'VIDEO', 'DOCX', 'NO UPLOADS', 'YOUR DEVICE', 'NO ACCOUNT', 'WORKS OFFLINE'].map((word) => (
+                    <span key={word}>{word}<i>→</i></span>
+                  ))}
                 </div>
-                <h3>In-Browser Sandboxing</h3>
-                <p>
-                  Every operation runs inside your browser's native security sandbox. Processing tools eliminate file uploads, so your documents avoid cloud logging. P2P Share uses the network only to pair two browsers — never to store file content. Once you close the tab, <strong>all loaded document memory is immediately freed</strong>.
-                </p>
-              </div>
-            </div>
-
-            {/* Sovereign Data Privacy Section */}
-            <div className="security-compliance-box">
-              <h3>Sovereign Data Privacy & Regulatory Compliance</h3>
-              <p>
-                Because Fileora executes 100% client-side, we possess zero access to your files, documents, metadata, or personal identities. This architectural design makes our toolkit immediately <strong>compliant with strict international data residency regulations</strong>.
-              </p>
-              <div className="compliance-grid">
-                <div className="compliance-item">
-                  <ShieldCheck size={20} />
-                  <span>GDPR Aligned</span>
-                </div>
-                <div className="compliance-item">
-                  <ShieldCheck size={20} />
-                  <span>HIPAA Compliant</span>
-                </div>
-                <div className="compliance-item">
-                  <ShieldCheck size={20} />
-                  <span>CCPA Protected</span>
-                </div>
-              </div>
+              ))}
             </div>
           </div>
-        </section>
+
+          <ToolDeck />
+
+          <section className="fx-shelf" aria-labelledby="fx-shelf-title">
+            <div className="fx-section-head">
+              <span className="fx-kicker">03 / Your shelf</span>
+              <h2 id="fx-shelf-title" className="fx-section-title">Pick up where you left off.</h2>
+              <p className="fx-section-sub">Recent tools and pinned favourites, kept only in this browser.</p>
+            </div>
+            <div className="fx-shelf-grid">
+              <RecentPanel />
+              <FavoritesPanel />
+            </div>
+          </section>
+        </div>
 
         <FaqSection faqs={faqs} />
       </main>

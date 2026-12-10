@@ -21,6 +21,7 @@ export default function CompressVideo() {
   const [resultUrl, setResultUrl] = useState('');
   const [resultSize, setResultSize] = useState(0);
   const [resultBlob, setResultBlob] = useState(null);
+  const [unchanged, setUnchanged] = useState(false);
 
 
   // Settings
@@ -41,6 +42,7 @@ export default function CompressVideo() {
     setProgressMsg('Buffering video to high-speed local disk storage...');
     setProgressPercent(0);
     setResultUrl('');
+    setUnchanged(false);
 
     try {
       await clearOPFSSandbox();
@@ -61,7 +63,7 @@ export default function CompressVideo() {
     setProgressPercent(0);
 
     try {
-      await compressVideo(
+      const outcome = await compressVideo(
         'input_compress.mp4',
         'output_compressed.mp4',
         { quality, scale },
@@ -77,6 +79,7 @@ export default function CompressVideo() {
       setResultBlob(outFile);
       setResultUrl(url);
       setResultSize(outFile.size);
+      setUnchanged(Boolean(outcome?.unchanged));
       setProcessing(false);
     } catch (err) {
       console.error(err);
@@ -92,6 +95,7 @@ export default function CompressVideo() {
     setFile(null);
     setResultUrl('');
     setResultBlob(null);
+    setUnchanged(false);
     setError('');
     setProcessing(false);
     clearOPFSSandbox();
@@ -183,7 +187,7 @@ export default function CompressVideo() {
               <div style={{ padding: '0.75rem 1.25rem', backgroundColor: 'var(--bg-secondary)', borderRadius: '8px', fontSize: '14px', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem' }}>
                 <div className="tool-description-para-last">Original: <span style={{ fontWeight: 600 }}>{formatBytes(file.size)}</span></div>
                 <div className="tool-description-para-last">Compressed: <span style={{ color: 'var(--accent-primary)', fontWeight: 600 }}>{formatBytes(resultSize)}</span></div>
-                <div style={{ color: 'var(--success)', fontWeight: 600 }}>Saved: {((file.size - resultSize) / file.size * 100).toFixed(1)}%</div>
+                <div style={{ color: unchanged ? 'var(--text-secondary)' : 'var(--success)', fontWeight: 600 }}>{unchanged ? 'Already optimized — original kept' : `Saved: ${((file.size - resultSize) / file.size * 100).toFixed(1)}%`}</div>
               </div>
 
               <div style={{ background: 'var(--bg-secondary)', borderRadius: '8px', overflow: 'hidden', display: 'flex', justifyContent: 'center' }}>

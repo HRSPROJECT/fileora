@@ -291,7 +291,8 @@ function generateServiceWorker() {
         /^\/_redirects$/,
         /\.DS_Store$/,
         /^\/fileora\.code-workspace$/,
-        /^\/4bc7f66f2d2d48e7b2fdb759fb2eb4f5\.txt$/
+        /^\/4bc7f66f2d2d48e7b2fdb759fb2eb4f5\.txt$/,
+        /^\/assets\/ffmpeg-core-[^/]+\.(js|wasm)$/
       ];
       return !excludePatterns.some(pattern => pattern.test(url));
     });
@@ -306,9 +307,6 @@ function generateServiceWorker() {
   
   const cdnAssets = [
     'https://unpkg.com/pdfjs-dist@5.7.284/build/pdf.worker.min.mjs',
-    'https://unpkg.com/@ffmpeg/ffmpeg@0.11.6/dist/ffmpeg.min.js',
-    'https://unpkg.com/@ffmpeg/core@0.11.0/dist/ffmpeg-core.js',
-    'https://unpkg.com/@ffmpeg/core@0.11.0/dist/ffmpeg-core.wasm',
     'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js',
     'https://unpkg.com/qrcode-generator@1.4.4/qrcode.js',
     'https://unpkg.com/jsqr@1.4.0/dist/jsQR.js'

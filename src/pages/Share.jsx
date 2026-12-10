@@ -17,6 +17,7 @@ import {
 } from '../utils/p2pEngine'
 import { makeQrDataUrl, isQrFriendlyPayload } from '../utils/shareQr'
 import { useShare } from '../context/ShareContext'
+import { formatBytes } from '../utils/imageUtils'
 
 function ShareQrImage({ text, size = 180 }) {
   if (!isQrFriendlyPayload(text)) {
@@ -69,6 +70,8 @@ export default function Share() {
   const activeConnRef = useRef(null)
   const peerInstanceRef = useRef(null)
   const pinCodeRef = useRef('')
+  const activeSendCancelRef = useRef(null)
+  const activeReceiveCleanupRef = useRef(null)
   
   // P2P states (Receiver)
   const [targetPeerId, setTargetPeerId] = useState(initialPeer)
@@ -117,6 +120,14 @@ export default function Share() {
   }, [isOnline])
 
   const cleanupConnections = () => {
+    if (activeSendCancelRef.current) {
+      activeSendCancelRef.current();
+      activeSendCancelRef.current = null;
+    }
+    if (activeReceiveCleanupRef.current) {
+      activeReceiveCleanupRef.current();
+      activeReceiveCleanupRef.current = null;
+    }
     if (activeConnRef.current) {
       try {
         activeConnRef.current.close();
@@ -260,9 +271,12 @@ export default function Share() {
                 setStatus('Transferring file...');
                 const startTime = Date.now();
                 
-                sendFileChunks(selectedFile, conn, 
+                if (activeSendCancelRef.current) {
+                  activeSendCancelRef.current();
+                }
+                activeSendCancelRef.current = sendFileChunks(selectedFile, conn,
                   (offset, total) => {
-                    const progress = Math.min(Math.round((offset / total) * 100), 100);
+                    const progress = total > 0 ? Math.min(Math.round((offset / total) * 100), 100) : 100;
                     setSenderProgress(progress);
                     
                     const elapsed = (Date.now() - startTime) / 1000;
@@ -288,6 +302,11 @@ export default function Share() {
                   },
                   (status) => {
                     setTransferStatus(status);
+                  },
+                  (errMessage) => {
+                    setErrorMessage(`Transfer failed: ${errMessage}`);
+                    updateConnectionState('error');
+                    setStatus('Transfer aborted.');
                   }
                 );
               } else {
@@ -365,6 +384,9 @@ export default function Share() {
       activeConnRef.current = conn;
 
       await waitForConnOpen(conn);
+      if (conn.dataChannel) {
+        conn.dataChannel.binaryType = 'arraybuffer';
+      }
       
       setStatus('Authenticating with Sender...');
       conn.send({ type: 'AUTH', pin });
@@ -379,6 +401,62 @@ export default function Share() {
       let opfsWriteQueue = Promise.resolve();
       let useOpfs = false;
       let opfsFileName = '';
+      let receiveFatal = null; // set when the transfer can no longer produce a valid file
+      let finalizingTransfer = false;
+      let lastUiUpdateAt = 0; // throttles per-chunk React state updates
+      let pendingBatch = [];
+      let pendingBatchBytes = 0;
+
+      // Above this size we must stream to disk (OPFS); buffering in RAM would
+      // exhaust the tab's heap long before 1GB completes.
+      const RAM_ONLY_LIMIT = 400 * 1024 * 1024; // 400 MB
+      // Batch small WebRTC chunks into 4 MB disk writes so 1 GB+ transfers make
+      // ~250 OPFS IPC calls instead of 17,000+ sequential per-chunk writes.
+      const OPFS_BATCH_BYTES = 4 * 1024 * 1024; // 4 MB
+
+      const flushPendingBatch = () => {
+        if (pendingBatch.length === 0) return;
+        const batch = pendingBatch;
+        pendingBatch = [];
+        pendingBatchBytes = 0;
+        opfsWriteQueue = opfsWriteQueue.then(async () => {
+          if (receiveFatal) return;
+          if (useOpfs && opfsWritable) {
+            try {
+              await opfsWritable.write(new Blob(batch));
+            } catch (err) {
+              console.error('[P2P Receiver] OPFS write failed:', err);
+              // Falling back to RAM here would produce a corrupted file
+              // (earlier bytes are already on disk). Abort instead.
+              if (!receiveFatal) {
+                receiveFatal = 'Browser storage failed while saving the incoming file (device out of space?). The transfer was stopped to avoid saving a broken file.';
+                setErrorMessage(receiveFatal);
+                updateConnectionState('error');
+              }
+            }
+          } else {
+            for (const chunk of batch) {
+              incomingChunks.push(chunk);
+            }
+            // Guard the RAM path too: if we somehow ended up buffering a
+            // very large file in memory, stop before the tab OOMs.
+            if (!useOpfs && !receiveFatal && bytesReceived > RAM_ONLY_LIMIT) {
+              receiveFatal = 'File is too large to keep in memory on this device. Use a browser with private disk storage (OPFS) such as Chrome, Edge, or Safari 16+.';
+              setErrorMessage(receiveFatal);
+              updateConnectionState('error');
+            }
+          }
+        });
+      };
+
+      activeReceiveCleanupRef.current = () => {
+        pendingBatch = [];
+        pendingBatchBytes = 0;
+        try {
+          opfsWritable?.abort?.().catch?.(() => {});
+        } catch { /* best effort */ }
+        opfsWritable = null;
+      };
 
       conn.on('data', (data) => {
         if (isP2PControlMessage(data)) {
@@ -396,9 +474,27 @@ export default function Share() {
             setTransferStatus('Pipelining chunks...');
             startTime = Date.now();
 
-            // Initialize OPFS storage asynchronously
+            const opfsSupported = typeof navigator !== 'undefined'
+              && navigator.storage
+              && typeof navigator.storage.getDirectory === 'function';
+
+            if (!opfsSupported && (data.size || 0) > RAM_ONLY_LIMIT) {
+              receiveFatal = 'This file is too large to receive in this browser: no private disk storage (OPFS) is available, so 1GB+ files cannot be buffered in memory. Try Chrome/Edge/Safari 16+ or split the file.';
+              setErrorMessage(receiveFatal);
+              updateConnectionState('error');
+              conn.close();
+              return;
+            }
+
+            // Ask the browser to treat our quota as persistent so a long
+            // 1GB+ transfer is not evicted midway by storage pressure.
+            if (opfsSupported && navigator.storage.persist) {
+              navigator.storage.persist().catch(() => {});
+            }
+
+            // Initialize OPFS storage asynchronously (before any chunk write)
             useOpfs = false;
-            if (typeof navigator !== 'undefined' && navigator.storage && typeof navigator.storage.getDirectory === 'function') {
+            if (opfsSupported) {
               opfsFileName = `fileora_receive_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
               opfsWriteQueue = (async () => {
                 try {
@@ -410,24 +506,42 @@ export default function Share() {
                 } catch (err) {
                   console.warn('[P2P Receiver] OPFS initialization failed, falling back to RAM:', err);
                   useOpfs = false;
+                  if ((fileMeta?.size || 0) > RAM_ONLY_LIMIT) {
+                    receiveFatal = 'Browser disk storage (OPFS) could not be opened, and this file is too large to buffer in memory. Free up device storage and try again.';
+                    setErrorMessage(receiveFatal);
+                    updateConnectionState('error');
+                    try { conn.close(); } catch { /* already closed */ }
+                  }
                 }
               })();
             }
           } else if (data.type === 'TRANSFER_COMPLETE') {
+            finalizingTransfer = true;
             setStatus('Assembling received file...');
             setTransferStatus('Finalizing stream...');
+            flushPendingBatch();
 
             opfsWriteQueue.then(async () => {
               try {
+                if (receiveFatal) {
+                  throw new Error(receiveFatal);
+                }
+
+                const expected = fileMeta?.size || 0;
+                if (expected > 0 && bytesReceived < expected) {
+                  throw new Error(`Transfer incomplete: received ${formatBytes(bytesReceived)} of ${formatBytes(expected)}. The connection dropped data. Please retry the transfer.`);
+                }
+
                 let fileUrl = '';
                 if (useOpfs && opfsWritable && opfsFileHandle) {
-                  await opfsWritable.close();
+                  const writer = opfsWritable;
+                  opfsWritable = null;
+                  await writer.close();
                   const file = await opfsFileHandle.getFile();
-                  // Re-wrap to ensure metadata properties (name and type) are fully preserved
-                  const metaFile = new File([file], fileMeta?.name || 'received-file', {
-                    type: fileMeta?.mime || 'application/octet-stream'
-                  });
-                  fileUrl = URL.createObjectURL(metaFile);
+                  // Blob construction references the OPFS file's bytes
+                  // (no 1GB copy into RAM) while fixing the MIME type.
+                  const blob = new Blob([file], { type: fileMeta?.mime || 'application/octet-stream' });
+                  fileUrl = URL.createObjectURL(blob);
                   console.log('[P2P Receiver] Assembly from OPFS completed.');
                 } else {
                   const blob = new Blob(incomingChunks, { type: fileMeta?.mime || 'application/octet-stream' });
@@ -456,47 +570,45 @@ export default function Share() {
                 cleanupConnections();
               } catch (err) {
                 console.error('[P2P Receiver] Failed to finalize P2P assembly:', err);
-                setErrorMessage('Failed to assemble the received file.');
+                setErrorMessage(err?.message || 'Failed to assemble the received file.');
                 updateConnectionState('error');
+                try { opfsWritable?.abort?.(); } catch { /* best effort */ }
                 cleanupConnections();
               }
             });
           }
         } else if (data) {
-            bytesReceived += getChunkByteLength(data);
+            const chunkLen = getChunkByteLength(data);
+            if (!chunkLen || receiveFatal) return;
+            bytesReceived += chunkLen;
 
-            const chunkData = data;
-            opfsWriteQueue = opfsWriteQueue.then(async () => {
-              if (useOpfs && opfsWritable) {
-                try {
-                  await opfsWritable.write(chunkData);
-                } catch (err) {
-                  console.error('[P2P Receiver] OPFS write failed, falling back to RAM:', err);
-                  useOpfs = false;
-                  incomingChunks.push(chunkData);
-                }
-              } else {
-                incomingChunks.push(chunkData);
-              }
-            });
+            pendingBatch.push(data);
+            pendingBatchBytes += chunkLen;
+            if (pendingBatchBytes >= OPFS_BATCH_BYTES) {
+              flushPendingBatch();
+            }
 
             if (fileMeta && fileMeta.size) {
-              const progress = Math.min(Math.round((bytesReceived / fileMeta.size) * 100), 100);
-              setReceiverProgress(progress);
+              const now = Date.now();
+              if (now - lastUiUpdateAt >= 200) {
+                lastUiUpdateAt = now;
+                const progress = Math.min(Math.round((bytesReceived / fileMeta.size) * 100), 100);
+                setReceiverProgress(progress);
 
-              const elapsed = (Date.now() - startTime) / 1000;
-              if (elapsed > 0.5) {
-                const speedBytesSec = bytesReceived / elapsed;
-                const speedMb = (speedBytesSec / (1024 * 1024)).toFixed(1);
-                setReceiverSpeed(speedMb + ' MB/s');
+                const elapsed = (now - startTime) / 1000;
+                if (elapsed > 0.5) {
+                  const speedBytesSec = bytesReceived / elapsed;
+                  const speedMb = (speedBytesSec / (1024 * 1024)).toFixed(1);
+                  setReceiverSpeed(speedMb + ' MB/s');
 
-                const remainingBytes = fileMeta.size - bytesReceived;
-                if (speedBytesSec > 0) {
-                  const etaSecs = Math.ceil(remainingBytes / speedBytesSec);
-                  if (etaSecs > 60) {
-                    setReceiverEta(`${Math.floor(etaSecs / 60)}m ${etaSecs % 60}s remaining`);
-                  } else {
-                    setReceiverEta(`${etaSecs}s remaining`);
+                  const remainingBytes = fileMeta.size - bytesReceived;
+                  if (speedBytesSec > 0) {
+                    const etaSecs = Math.ceil(remainingBytes / speedBytesSec);
+                    if (etaSecs > 60) {
+                      setReceiverEta(`${Math.floor(etaSecs / 60)}m ${etaSecs % 60}s remaining`);
+                    } else {
+                      setReceiverEta(`${etaSecs}s remaining`);
+                    }
                   }
                 }
               }
@@ -506,7 +618,9 @@ export default function Share() {
 
       conn.on('close', () => {
         console.log('[Receiver] Connection closed.');
-        if (connectionStateRef.current !== 'completed') {
+        if (!finalizingTransfer && connectionStateRef.current !== 'completed') {
+          activeReceiveCleanupRef.current?.();
+          activeReceiveCleanupRef.current = null;
           setErrorMessage('Connection closed by sender.');
           updateConnectionState('error');
         }
@@ -563,7 +677,7 @@ export default function Share() {
           
           {/* Header Title with Pulse */}
           <div style={{ textAlign: 'center', marginBottom: '2.5rem' }}>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', background: 'rgba(59, 130, 246, 0.1)', color: 'var(--accent-primary)', padding: '6px 16px', borderRadius: '50px', fontSize: '12px', fontWeight: '700', letterSpacing: '0.05em', border: '1px solid rgba(59, 130, 246, 0.2)', marginBottom: '1rem', textTransform: 'uppercase' }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', background: 'var(--accent-subtle)', color: 'var(--accent-primary)', padding: '6px 16px', borderRadius: '50px', fontSize: '12px', fontWeight: '700', letterSpacing: '0.05em', border: '1px solid var(--accent-subtle)', marginBottom: '1rem', textTransform: 'uppercase' }}>
               <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--accent-primary)', display: 'inline-block', boxShadow: '0 0 8px var(--accent-primary)' }} className="glowing-pulse"></span>
               Secure Peer-to-Peer Transfer
             </div>
@@ -580,7 +694,7 @@ export default function Share() {
           <div className="glass-card-premium" style={{ padding: '2rem', border: '1px solid var(--border-color)', position: 'relative', overflow: 'hidden' }}>
             
             {/* Mode selection tabs */}
-            <div style={{ display: 'flex', gap: '8px', background: 'rgba(15, 23, 42, 0.5)', padding: '4px', borderRadius: '12px', border: '1px solid var(--border-color)', marginBottom: '1.5rem' }}>
+            <div style={{ display: 'flex', gap: '8px', background: 'var(--bg-tertiary)', padding: '4px', borderRadius: '12px', border: '1px solid var(--border-color)', marginBottom: '1.5rem' }}>
               <button 
                 type="button"
                 className={`tab-button-premium ${activeTab === 'send' ? 'active' : ''}`}
@@ -618,7 +732,7 @@ export default function Share() {
               </div>
             )}
 
-            <div style={{ background: 'rgba(59, 130, 246, 0.08)', border: '1px solid rgba(59, 130, 246, 0.2)', color: 'var(--text-secondary)', padding: '10px 14px', borderRadius: '8px', fontSize: '12px', marginBottom: '1rem' }}>
+            <div style={{ background: 'var(--accent-subtle)', border: '1px solid var(--accent-subtle)', color: 'var(--text-secondary)', padding: '10px 14px', borderRadius: '8px', fontSize: '12px', marginBottom: '1rem' }}>
               <strong style={{ color: 'var(--accent-primary)' }}>Status: </strong>
               {statusMessage}
               <span style={{ display: 'block', marginTop: '4px', opacity: 0.7 }}>State: {connectionState}</span>
@@ -647,7 +761,7 @@ export default function Share() {
                     onDragOver={handleDragOver}
                     onDrop={handleDrop}
                     onClick={() => fileInputRef.current.click()}
-                    style={{ border: '2px dashed var(--accent-primary)', background: 'rgba(15, 23, 42, 0.3)', borderRadius: '16px', padding: '3.5rem 2rem', textAlign: 'center', cursor: 'pointer', transition: 'border-color 0.2s' }}
+                    style={{ border: '2px dashed var(--accent-primary)', background: 'var(--bg-tertiary)', borderRadius: '16px', padding: '3.5rem 2rem', textAlign: 'center', cursor: 'pointer', transition: 'border-color 0.2s' }}
                     className="drop-zone-premium"
                   >
                     <input 
@@ -656,7 +770,7 @@ export default function Share() {
                       onChange={handleFileSelect} 
                       style={{ display: 'none' }} 
                     />
-                    <div style={{ width: '56px', height: '56px', borderRadius: '50%', background: 'rgba(59, 130, 246, 0.1)', display: 'flex', justifyContent: 'center', alignItems: 'center', margin: '0 auto 1rem', color: 'var(--accent-primary)' }}>
+                    <div style={{ width: '56px', height: '56px', borderRadius: '50%', background: 'var(--accent-subtle)', display: 'flex', justifyContent: 'center', alignItems: 'center', margin: '0 auto 1rem', color: 'var(--accent-primary)' }}>
                       <Upload size={24} />
                     </div>
                     <h2 style={{ fontSize: '16px', fontWeight: 600, marginBottom: '0.25rem' }}>Drag & drop any file here</h2>
@@ -666,14 +780,14 @@ export default function Share() {
                   // File Selected Panel
                   <div>
                     {/* Selected File Card */}
-                    <div style={{ background: 'rgba(15, 23, 42, 0.4)', border: '1px solid var(--border-color)', borderRadius: '12px', padding: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+                    <div style={{ background: 'var(--bg-tertiary)', border: '1px solid var(--border-color)', borderRadius: '12px', padding: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                        <div style={{ width: '40px', height: '40px', borderRadius: '8px', background: 'rgba(59, 130, 246, 0.1)', display: 'flex', justifyContent: 'center', alignItems: 'center', color: 'var(--accent-primary)' }}>
+                        <div style={{ width: '40px', height: '40px', borderRadius: '8px', background: 'var(--accent-subtle)', display: 'flex', justifyContent: 'center', alignItems: 'center', color: 'var(--accent-primary)' }}>
                           <FileText size={20} />
                         </div>
                         <div style={{ textAlign: 'left' }}>
                           <div style={{ fontSize: '14px', fontWeight: 600, wordBreak: 'break-all' }}>{selectedFile.name}</div>
-                          <span style={{ color: 'var(--text-secondary)', fontSize: '11px' }}>{(selectedFile.size / (1024 * 1024)).toFixed(2)} MB</span>
+                          <span style={{ color: 'var(--text-secondary)', fontSize: '11px' }}>{formatBytes(selectedFile.size)}</span>
                         </div>
                       </div>
                       <button 
@@ -723,7 +837,7 @@ export default function Share() {
                                 type="text" 
                                 readOnly 
                                 value={`${window.location.origin}/share?peer=${peerId}`} 
-                                style={{ flex: 1, padding: '10px 12px', background: 'rgba(15, 23, 42, 0.6)', border: '1px solid var(--border-color)', borderRadius: '8px', fontSize: '13px', color: 'var(--text-primary)' }}
+                                style={{ flex: 1, padding: '10px 12px', background: 'var(--bg-tertiary)', border: '1px solid var(--border-color)', borderRadius: '8px', fontSize: '13px', color: 'var(--text-primary)' }}
                               />
                               <button onClick={handleCopyLink} className="icon-button-square">
                                 {copySuccess ? <Check size={16} style={{ color: '#10b981' }} /> : <Copy size={16} />}
@@ -748,7 +862,7 @@ export default function Share() {
                     {(connectionState === 'transferring' || connectionState === 'connecting') && (
                       <div style={{ textAlign: 'center', padding: '2rem 0' }}>
                         <div style={{ position: 'relative', width: '120px', height: '120px', margin: '0 auto 1.5rem' }}>
-                          <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: '50%', border: '4px solid rgba(59, 130, 246, 0.1)', zIndex: 1 }} />
+                          <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: '50%', border: '4px solid var(--accent-subtle)', zIndex: 1 }} />
                           <svg style={{ position: 'absolute', top: 0, left: 0, transform: 'rotate(-90deg)', width: '120px', height: '120px', zIndex: 2 }}>
                             <circle 
                               cx="60" cy="60" r="50" 
@@ -770,7 +884,7 @@ export default function Share() {
                         <p style={{ color: 'var(--text-secondary)', fontSize: '13px' }}>Encrypting files and piping directly between device sandboxes.</p>
 
                         {/* Diagnostics terminal UI */}
-                        <div style={{ background: 'rgba(15, 23, 42, 0.8)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '10px 14px', fontSize: '12px', fontFamily: 'monospace', color: '#10b981', textAlign: 'left', marginTop: '1.5rem', maxWidth: '400px', margin: '1.5rem auto 0', boxShadow: '0 4px 15px rgba(0,0,0,0.3)' }}>
+                        <div style={{ background: 'var(--bg-tertiary)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '10px 14px', fontSize: '12px', fontFamily: 'monospace', color: '#10b981', textAlign: 'left', marginTop: '1.5rem', maxWidth: '400px', margin: '1.5rem auto 0', boxShadow: '0 4px 15px rgba(0,0,0,0.3)' }}>
                           <div style={{ opacity: 0.5, marginBottom: '6px', borderBottom: '1px solid rgba(16, 185, 129, 0.15)', paddingBottom: '4px' }}>// TRANSFER DIAGNOSTICS:</div>
                           <div>&gt; Status: {transferStatus || 'Negotiating RTC connection'}</div>
                           {senderSpeed && <div>&gt; Current Speed: {senderSpeed}</div>}
@@ -831,7 +945,7 @@ export default function Share() {
                       value={targetPeerId}
                       onChange={(e) => setTargetPeerId(e.target.value)}
                       onBlur={(e) => setTargetPeerId(normalizePeerId(e.target.value))}
-                      style={{ width: '100%', padding: '12px', background: 'rgba(15, 23, 42, 0.6)', border: '1px solid var(--border-color)', borderRadius: '10px', fontSize: '14px', color: 'var(--text-primary)', marginBottom: '1rem' }}
+                      style={{ width: '100%', padding: '12px', background: 'var(--bg-tertiary)', border: '1px solid var(--border-color)', borderRadius: '10px', fontSize: '14px', color: 'var(--text-primary)', marginBottom: '1rem' }}
                     />
 
                     <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>4-DIGIT SECURE PIN</label>
@@ -841,7 +955,7 @@ export default function Share() {
                       maxLength={4}
                       value={enteredPin}
                       onChange={(e) => setEnteredPin(e.target.value)}
-                      style={{ width: '100%', padding: '12px', background: 'rgba(15, 23, 42, 0.6)', border: '1px solid var(--border-color)', borderRadius: '10px', fontSize: '14px', color: 'var(--text-primary)', letterSpacing: '4px', textAlign: 'center', fontWeight: '800', marginBottom: '1.5rem' }}
+                      style={{ width: '100%', padding: '12px', background: 'var(--bg-tertiary)', border: '1px solid var(--border-color)', borderRadius: '10px', fontSize: '14px', color: 'var(--text-primary)', letterSpacing: '4px', textAlign: 'center', fontWeight: '800', marginBottom: '1.5rem' }}
                     />
 
                     <button 
@@ -860,7 +974,7 @@ export default function Share() {
                 {(connectionState === 'transferring' || connectionState === 'connecting') && (
                   <div style={{ textAlign: 'center', padding: '2rem 0' }}>
                     <div style={{ position: 'relative', width: '120px', height: '120px', margin: '0 auto 1.5rem' }}>
-                      <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: '50%', border: '4px solid rgba(59, 130, 246, 0.1)', zIndex: 1 }} />
+                      <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: '50%', border: '4px solid var(--accent-subtle)', zIndex: 1 }} />
                       <svg style={{ position: 'absolute', top: 0, left: 0, transform: 'rotate(-90deg)', width: '120px', height: '120px', zIndex: 2 }}>
                         <circle 
                           cx="60" cy="60" r="50" 
@@ -882,7 +996,7 @@ export default function Share() {
                     <p style={{ color: 'var(--text-secondary)', fontSize: '13px' }}>Receiving file fragments directly into local sandboxed memory stream.</p>
 
                     {/* Diagnostics terminal UI */}
-                    <div style={{ background: 'rgba(15, 23, 42, 0.8)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '10px 14px', fontSize: '12px', fontFamily: 'monospace', color: '#10b981', textAlign: 'left', marginTop: '1.5rem', maxWidth: '400px', margin: '1.5rem auto 0', boxShadow: '0 4px 15px rgba(0,0,0,0.3)' }}>
+                    <div style={{ background: 'var(--bg-tertiary)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '10px 14px', fontSize: '12px', fontFamily: 'monospace', color: '#10b981', textAlign: 'left', marginTop: '1.5rem', maxWidth: '400px', margin: '1.5rem auto 0', boxShadow: '0 4px 15px rgba(0,0,0,0.3)' }}>
                       <div style={{ opacity: 0.5, marginBottom: '6px', borderBottom: '1px solid rgba(16, 185, 129, 0.15)', paddingBottom: '4px' }}>// RECEIVER DIAGNOSTICS:</div>
                       <div>&gt; Status: {transferStatus || 'Authenticating secure credentials'}</div>
                       {receiverSpeed && <div>&gt; Current Speed: {receiverSpeed}</div>}
@@ -900,13 +1014,13 @@ export default function Share() {
                     <h2 style={{ fontSize: '20px', fontWeight: '700', marginBottom: '0.5rem' }}>File Received Successfully!</h2>
                     
                     {/* Received File Metadata Card */}
-                    <div style={{ background: 'rgba(15, 23, 42, 0.4)', border: '1px solid var(--border-color)', borderRadius: '12px', padding: '1rem', display: 'inline-flex', alignItems: 'center', gap: '12px', textAlign: 'left', margin: '0 auto 1.5rem', maxWidth: '350px' }}>
+                    <div style={{ background: 'var(--bg-tertiary)', border: '1px solid var(--border-color)', borderRadius: '12px', padding: '1rem', display: 'inline-flex', alignItems: 'center', gap: '12px', textAlign: 'left', margin: '0 auto 1.5rem', maxWidth: '350px' }}>
                       <div style={{ width: '36px', height: '36px', borderRadius: '6px', background: 'rgba(16, 185, 129, 0.1)', display: 'flex', justifyContent: 'center', alignItems: 'center', color: '#10b981' }}>
                         <FileText size={18} />
                       </div>
                       <div>
                         <div style={{ fontSize: '13px', fontWeight: 600, wordBreak: 'break-all' }}>{receivedFile.name}</div>
-                        <span style={{ color: 'var(--text-secondary)', fontSize: '10px' }}>{(receivedFile.size / (1024 * 1024)).toFixed(2)} MB</span>
+                        <span style={{ color: 'var(--text-secondary)', fontSize: '10px' }}>{formatBytes(receivedFile.size)}</span>
                       </div>
                     </div>
                     
@@ -963,7 +1077,7 @@ export default function Share() {
 
           {/* Privacy Note Badge */}
           <div style={{ textAlign: 'center', marginTop: '2rem' }}>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: 'var(--text-secondary)', fontSize: '12px', background: 'rgba(15, 23, 42, 0.4)', padding: '8px 16px', borderRadius: '30px', border: '1px solid var(--border-color)' }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: 'var(--text-secondary)', fontSize: '12px', background: 'var(--bg-tertiary)', padding: '8px 16px', borderRadius: '30px', border: '1px solid var(--border-color)' }}>
               <Lock size={12} style={{ color: 'var(--accent-primary)' }} />
               <span>Files stream directly browser-to-browser. No intermediate storage logs exist.</span>
             </div>
@@ -976,25 +1090,25 @@ export default function Share() {
               P2P Security & Privacy Precautions
             </h2>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', textAlign: 'left' }} className="mobile-grid-1col">
-              <div style={{ background: 'rgba(15, 23, 42, 0.3)', border: '1px solid var(--border-color)', padding: '1.25rem', borderRadius: '12px' }}>
+              <div style={{ background: 'var(--bg-tertiary)', border: '1px solid var(--border-color)', padding: '1.25rem', borderRadius: '12px' }}>
                 <h3 style={{ fontSize: '14px', fontWeight: 600, marginBottom: '8px', color: 'var(--text-primary)' }}>🔒 100% Direct & Private</h3>
                 <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
                   Your files are never uploaded, stored, or processed on any server. The data streams directly from the sender's browser memory to the receiver's browser memory using WebRTC.
                 </p>
               </div>
-              <div style={{ background: 'rgba(15, 23, 42, 0.3)', border: '1px solid var(--border-color)', padding: '1.25rem', borderRadius: '12px' }}>
+              <div style={{ background: 'var(--bg-tertiary)', border: '1px solid var(--border-color)', padding: '1.25rem', borderRadius: '12px' }}>
                 <h3 style={{ fontSize: '14px', fontWeight: 600, marginBottom: '8px', color: 'var(--text-primary)' }}>🔑 Secure PIN Authorization</h3>
                 <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
                   Every session is protected by a randomized Channel ID and a secure 4-digit PIN. Only peers who have the PIN can establish a tunnel and receive the file.
                 </p>
               </div>
-              <div style={{ background: 'rgba(15, 23, 42, 0.3)', border: '1px solid var(--border-color)', padding: '1.25rem', borderRadius: '12px' }}>
+              <div style={{ background: 'var(--bg-tertiary)', border: '1px solid var(--border-color)', padding: '1.25rem', borderRadius: '12px' }}>
                 <h3 style={{ fontSize: '14px', fontWeight: 600, marginBottom: '8px', color: 'var(--text-primary)' }}>🛡️ End-to-End Encryption</h3>
                 <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
                   Data connections are protected with DTLS (Datagram Transport Layer Security) and SRTP protocols. This guarantees that your file content cannot be intercepted.
                 </p>
               </div>
-              <div style={{ background: 'rgba(15, 23, 42, 0.3)', border: '1px solid var(--border-color)', padding: '1.25rem', borderRadius: '12px' }}>
+              <div style={{ background: 'var(--bg-tertiary)', border: '1px solid var(--border-color)', padding: '1.25rem', borderRadius: '12px' }}>
                 <h3 style={{ fontSize: '14px', fontWeight: 600, marginBottom: '8px', color: 'var(--text-primary)' }}>📡 Internet for pairing only</h3>
                 <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
                   P2P Share is the only Fileora tool that needs an active network connection. A lightweight signaling service helps two browsers find each other — file content never passes through it.

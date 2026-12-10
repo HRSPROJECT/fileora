@@ -97,7 +97,7 @@ export default function ImageToPdfWorkspace({ files, setFiles, onReset }) {
         )}
         <div className="action-row" style={{ display: 'flex', gap: '12px', width: '100%', flexWrap: 'wrap' }}>
           <button className="btn btn-secondary" style={{ flex: 1, minWidth: '120px' }} type="button" onClick={onReset}>Choose another</button>
-          <button className="btn btn-primary btn-gradient" style={{ flex: 1, minWidth: '120px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', background: 'linear-gradient(to right, #6EE7B7, #3B82F6)', color: '#000', fontWeight: 'bold' }} type="button" disabled={!result || processing} onClick={() => downloadBlob(result, 'fileora-images.pdf')}>
+          <button className="btn btn-primary btn-gradient" style={{ flex: 1, minWidth: '120px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', background: 'linear-gradient(to right, var(--accent-primary), var(--accent-hover))', color: '#fff', fontWeight: 'bold' }} type="button" disabled={!result || processing} onClick={() => downloadBlob(result, 'fileora-images.pdf')}>
             <Download size={18} /> Download
           </button>
           {result && !processing && (

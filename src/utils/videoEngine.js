@@ -1,62 +1,48 @@
-import { saveToOPFS, getFromOPFS } from './opfsHelper';
+import { FFmpeg } from '@ffmpeg/ffmpeg'
+import coreURL from '@ffmpeg/core?url'
+import wasmURL from '@ffmpeg/core/wasm?url'
+import { saveToOPFS, getFromOPFS } from './opfsHelper'
 
-let ffmpegInstance = null;
-let isLoading = false;
+let ffmpegInstance = null
+let isLoading = false
 
 /**
- * Dynamically loads FFmpeg WASM library from public CDN
- * This prevents the massive WASM files from bloating the initial app bundle size.
+ * Dynamically loads the current FFmpeg WASM engine from a pinned CDN build.
+ * The 0.11 loader hangs in current Chromium, so the worker and core are
+ * fetched explicitly and loaded through the supported 0.12 API.
  */
 export const loadFFmpegEngine = async (onProgress = () => {}) => {
-  if (ffmpegInstance) return ffmpegInstance;
+  if (ffmpegInstance) return ffmpegInstance
   if (isLoading) {
-    // Wait until loading completes
     while (isLoading) {
-      await new Promise((res) => setTimeout(res, 100));
+      await new Promise((res) => setTimeout(res, 100))
     }
-    return ffmpegInstance;
+    if (!ffmpegInstance) throw new Error('Could not load the client-side video processing engine.')
+    return ffmpegInstance
   }
 
-  isLoading = true;
-  onProgress({ message: 'Downloading High-Speed Processing Engine (WASM)...' });
+  isLoading = true
+  onProgress({ message: 'Downloading High-Speed Processing Engine (WASM)...' })
 
   try {
-    // 1. Inject FFmpeg minified script dynamically if not available
-    if (typeof window.FFmpeg === 'undefined') {
-      await new Promise((resolve, reject) => {
-        const script = document.createElement('script');
-        script.src = 'https://unpkg.com/@ffmpeg/ffmpeg@0.11.6/dist/ffmpeg.min.js';
-        script.async = true;
-        script.onload = resolve;
-        script.onerror = () => reject(new Error('CDN Connection failed. WebAssembly engine could not be fetched.'));
-        document.head.appendChild(script);
-      });
-    }
-
-    // 2. Instantiate and load FFmpeg WASM
-    const { createFFmpeg } = window.FFmpeg;
-    const ffmpeg = createFFmpeg({
-      log: true,
-      corePath: 'https://unpkg.com/@ffmpeg/core@0.11.0/dist/ffmpeg-core.js',
-    });
-
-    ffmpeg.setProgress(({ ratio }) => {
+    const ffmpeg = new FFmpeg()
+    ffmpeg.on('progress', ({ progress }) => {
       onProgress({
         message: 'Processing file...',
-        progress: Math.min(Math.round(ratio * 100), 100),
-      });
-    });
+        progress: Math.min(Math.round(progress * 100), 100),
+      })
+    })
 
-    await ffmpeg.load();
-    ffmpegInstance = ffmpeg;
-    isLoading = false;
-    return ffmpegInstance;
+    await ffmpeg.load({ coreURL, wasmURL })
+    ffmpegInstance = ffmpeg
+    isLoading = false
+    return ffmpegInstance
   } catch (error) {
-    isLoading = false;
-    console.error('Failed to load FFmpeg WASM:', error);
-    throw new Error('Could not load the client-side video processing engine. Please ensure SharedArrayBuffers are active.');
+    isLoading = false
+    console.error('Failed to load FFmpeg WASM:', error)
+    throw new Error('Could not load the client-side video processing engine. Please check your connection and try again.')
   }
-};
+}
 
 /**
  * Helper to write a file from OPFS into FFmpeg's Virtual FS
@@ -64,12 +50,12 @@ export const loadFFmpegEngine = async (onProgress = () => {}) => {
 const mountFileFromOPFSToFFmpeg = async (ffmpeg, opfsName, ffmpegName) => {
   const file = await getFromOPFS(opfsName);
   const buffer = await file.arrayBuffer();
-  ffmpeg.FS('writeFile', ffmpegName, new Uint8Array(buffer));
+  await ffmpeg.writeFile(ffmpegName, new Uint8Array(buffer));
 };
 
-const safeFfmpegUnlink = (ffmpeg, fileName) => {
+const safeFfmpegUnlink = async (ffmpeg, fileName) => {
   try {
-    ffmpeg.FS('unlink', fileName);
+    await ffmpeg.deleteFile(fileName);
   } catch {
     // FFmpeg may already remove temp files after a successful run
   }
@@ -79,10 +65,10 @@ const safeFfmpegUnlink = (ffmpeg, fileName) => {
  * Helper to read from FFmpeg FS and save into OPFS
  */
 const exportFileFromFFmpegToOPFS = async (ffmpeg, ffmpegName, opfsName, mimeType) => {
-  const data = ffmpeg.FS('readFile', ffmpegName);
+  const data = await ffmpeg.readFile(ffmpegName);
   const blob = new Blob([data.buffer], { type: mimeType });
   await saveToOPFS(opfsName, blob);
-  safeFfmpegUnlink(ffmpeg, ffmpegName);
+  await safeFfmpegUnlink(ffmpeg, ffmpegName);
 };
 
 /**
@@ -127,30 +113,30 @@ export const remuxMovToMp4 = async (inputOpfsName, outputOpfsName, settingsOrPro
       '-b:a', '128k',
       'output.mp4'
     );
-    await ffmpeg.run(...args);
+    await ffmpeg.exec(args);
   } else {
     onProgress({ message: 'Remuxing video streams locally...', progress: 15 });
     // Attempt stream copy first (lossless, near-instant). If it fails due to audio/video layout, transcode.
     try {
-      await ffmpeg.run('-i', 'input.mov', '-c', 'copy', 'output.mp4');
+      await ffmpeg.exec(['-i', 'input.mov', '-c', 'copy', 'output.mp4']);
     } catch (err) {
       console.warn('Direct copy failed. Transcoding streams to standard H.264/AAC...', err);
-      await ffmpeg.run(
+      await ffmpeg.exec([
         '-i', 'input.mov',
         '-c:v', 'libx264',
         '-preset', 'ultrafast',
         '-crf', '23',
         '-c:a', 'aac',
         '-b:a', '128k',
-        'output.mp4'
-      );
+        'output.mp4',
+      ]);
     }
   }
 
   onProgress({ message: 'Saving processed MP4 output...', progress: 90 });
   await exportFileFromFFmpegToOPFS(ffmpeg, 'output.mp4', outputOpfsName, 'video/mp4');
   
-  safeFfmpegUnlink(ffmpeg, 'input.mov');
+  await safeFfmpegUnlink(ffmpeg, 'input.mov');
 };
 
 /**
@@ -161,6 +147,7 @@ export const compressVideo = async (inputOpfsName, outputOpfsName, settings, onP
   const ffmpeg = await loadFFmpegEngine(onProgress);
   
   onProgress({ message: 'Reading video stream buffer...', progress: 5 });
+  const inputFile = await getFromOPFS(inputOpfsName);
   await mountFileFromOPFSToFFmpeg(ffmpeg, inputOpfsName, 'input_raw.mp4');
 
   // Map quality (1-100) to CRF (51 - 18)
@@ -191,12 +178,21 @@ export const compressVideo = async (inputOpfsName, outputOpfsName, settings, onP
   );
 
   onProgress({ message: 'Executing client-side WebAssembly compression...', progress: 15 });
-  await ffmpeg.run(...args);
+  await ffmpeg.exec(args);
 
   onProgress({ message: 'Saving compressed output package...', progress: 90 });
   await exportFileFromFFmpegToOPFS(ffmpeg, 'output_compressed.mp4', outputOpfsName, 'video/mp4');
-  
-  safeFfmpegUnlink(ffmpeg, 'input_raw.mp4');
+
+  const outputFile = await getFromOPFS(outputOpfsName);
+  let unchanged = false;
+  if (outputFile.size >= inputFile.size) {
+    // Re-encoding small or already-optimized videos can make the file larger.
+    await saveToOPFS(outputOpfsName, inputFile);
+    unchanged = true;
+  }
+
+  await safeFfmpegUnlink(ffmpeg, 'input_raw.mp4');
+  return { unchanged };
 };
 
 /**
@@ -209,18 +205,18 @@ export const extractAudioToMp3 = async (inputOpfsName, outputOpfsName, bitrate =
   await mountFileFromOPFSToFFmpeg(ffmpeg, inputOpfsName, 'input_video.mp4');
 
   onProgress({ message: 'Decoding audio and encoding to MP3...', progress: 15 });
-  await ffmpeg.run(
+  await ffmpeg.exec([
     '-i', 'input_video.mp4',
     '-vn', // no video stream
     '-acodec', 'libmp3lame',
     '-ab', `${bitrate}k`,
-    'output_audio.mp3'
-  );
+    'output_audio.mp3',
+  ]);
 
   onProgress({ message: 'Exporting MP3 output...', progress: 90 });
   await exportFileFromFFmpegToOPFS(ffmpeg, 'output_audio.mp3', outputOpfsName, 'audio/mp3');
   
-  safeFfmpegUnlink(ffmpeg, 'input_video.mp4');
+  await safeFfmpegUnlink(ffmpeg, 'input_video.mp4');
 };
 
 /**
@@ -238,17 +234,17 @@ export const trimVideo = async (inputOpfsName, outputOpfsName, startSeconds, end
   
   try {
     // Try lightning fast stream copying first
-    await ffmpeg.run(
+    await ffmpeg.exec([
       '-ss', startSeconds.toFixed(3),
       '-i', 'input_trim.mp4',
       '-t', duration.toFixed(3),
       '-c', 'copy',
       '-avoid_negative_ts', '1',
-      'output_trim.mp4'
-    );
+      'output_trim.mp4',
+    ]);
   } catch (err) {
     console.warn('Lossless trim failed. Re-encoding frames for precise trim...', err);
-    await ffmpeg.run(
+    await ffmpeg.exec([
       '-ss', startSeconds.toFixed(3),
       '-i', 'input_trim.mp4',
       '-t', duration.toFixed(3),
@@ -256,14 +252,14 @@ export const trimVideo = async (inputOpfsName, outputOpfsName, startSeconds, end
       '-preset', 'ultrafast',
       '-crf', '23',
       '-c:a', 'aac',
-      'output_trim.mp4'
-    );
+      'output_trim.mp4',
+    ]);
   }
 
   onProgress({ message: 'Buffering trimmed segment...', progress: 90 });
   await exportFileFromFFmpegToOPFS(ffmpeg, 'output_trim.mp4', outputOpfsName, 'video/mp4');
   
-  safeFfmpegUnlink(ffmpeg, 'input_trim.mp4');
+  await safeFfmpegUnlink(ffmpeg, 'input_trim.mp4');
 };
 
 /**
@@ -284,19 +280,19 @@ export const mergeVideos = async (inputOpfsNames, outputOpfsName, onProgress) =>
 
   // Create concat file list
   const concatText = fileNamesList.join('\n');
-  ffmpeg.FS('writeFile', 'concat_list.txt', new TextEncoder().encode(concatText));
+  await ffmpeg.writeFile('concat_list.txt', new TextEncoder().encode(concatText));
 
   onProgress({ message: 'Stitching clip streams together...', progress: 15 });
 
   try {
     // Try fast copy concat demuxer
-    await ffmpeg.run(
+    await ffmpeg.exec([
       '-f', 'concat',
       '-safe', '0',
       '-i', 'concat_list.txt',
       '-c', 'copy',
-      'output_merge.mp4'
-    );
+      'output_merge.mp4',
+    ]);
   } catch (err) {
     console.warn('Lossless stitch failed (possibly due to mismatched frame resolutions). Fallback to filter stitching...', err);
     
@@ -322,15 +318,15 @@ export const mergeVideos = async (inputOpfsNames, outputOpfsName, onProgress) =>
       'output_merge.mp4'
     );
     
-    await ffmpeg.run(...runArgs);
+    await ffmpeg.exec(runArgs);
   }
 
   onProgress({ message: 'Building output video stream...', progress: 90 });
   await exportFileFromFFmpegToOPFS(ffmpeg, 'output_merge.mp4', outputOpfsName, 'video/mp4');
   
-  safeFfmpegUnlink(ffmpeg, 'concat_list.txt');
+  await safeFfmpegUnlink(ffmpeg, 'concat_list.txt');
   for (let i = 0; i < inputOpfsNames.length; i++) {
-    safeFfmpegUnlink(ffmpeg, `clip_${i}.mp4`);
+    await safeFfmpegUnlink(ffmpeg, `clip_${i}.mp4`);
   }
 };
 
@@ -351,18 +347,18 @@ export const repeatVideo = async (inputOpfsName, outputOpfsName, repeatsCount, o
     fileLines.push("file 'input_repeat.mp4'");
   }
   const listText = fileLines.join('\n');
-  ffmpeg.FS('writeFile', 'repeat_list.txt', new TextEncoder().encode(listText));
+  await ffmpeg.writeFile('repeat_list.txt', new TextEncoder().encode(listText));
   
   onProgress({ message: `Concatenating video segments locally...`, progress: 30 });
   
   try {
-    await ffmpeg.run(
+    await ffmpeg.exec([
       '-f', 'concat',
       '-safe', '0',
       '-i', 'repeat_list.txt',
       '-c', 'copy',
-      'output_repeated.mp4'
-    );
+      'output_repeated.mp4',
+    ]);
   } catch (err) {
     console.warn('Lossless repeat failed. Transcoding fallback...', err);
     // Transcode concat using filter_complex
@@ -373,7 +369,7 @@ export const repeatVideo = async (inputOpfsName, outputOpfsName, repeatsCount, o
       filterInputs.push(`[${i}:v][${i}:a]`);
     }
     const filterStr = `${filterInputs.join('')}concat=n=${repeatsCount}:v=1:a=1[outv][outa]`;
-    await ffmpeg.run(
+    await ffmpeg.exec([
       ...inputs,
       '-filter_complex', filterStr,
       '-map', '[outv]',
@@ -382,13 +378,13 @@ export const repeatVideo = async (inputOpfsName, outputOpfsName, repeatsCount, o
       '-preset', 'ultrafast',
       '-crf', '24',
       '-c:a', 'aac',
-      'output_repeated.mp4'
-    );
+      'output_repeated.mp4',
+    ]);
   }
   
   onProgress({ message: 'Exporting compiled loop track...', progress: 90 });
   await exportFileFromFFmpegToOPFS(ffmpeg, 'output_repeated.mp4', outputOpfsName, 'video/mp4');
   
-  safeFfmpegUnlink(ffmpeg, 'repeat_list.txt');
-  safeFfmpegUnlink(ffmpeg, 'input_repeat.mp4');
+  await safeFfmpegUnlink(ffmpeg, 'repeat_list.txt');
+  await safeFfmpegUnlink(ffmpeg, 'input_repeat.mp4');
 };

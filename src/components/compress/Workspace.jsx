@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Download, Shield, Settings, FileImage, ArrowLeft, Trash2, CheckCircle2, Share, Share2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import JSZip from 'jszip';
-import { compressImage, formatBytes } from '../../utils/imageUtils';
+import { compressImage, extensionForType, formatBytes, mimeForFormat, downloadBlob } from '../../utils/imageUtils';
 import { useShare } from '../../context/ShareContext';
 import ContinueWithPanel from '../shared/ContinueWithPanel';
 import { blobToHandoffFile } from '../../utils/workflowEngine';
@@ -21,33 +21,74 @@ const Workspace = ({ files, setFiles, onReset }) => {
   const [results, setResults] = useState({});
   const [isProcessing, setIsProcessing] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [processingErrors, setProcessingErrors] = useState({});
+  const [fileStatus, setFileStatus] = useState({});
+  const activeUrlsRef = React.useRef([]);
+
+  const revokeResultUrls = (urls) => {
+    urls.forEach((url) => {
+      if (url) URL.revokeObjectURL(url);
+    });
+  };
+
+  useEffect(() => {
+    return () => {
+      revokeResultUrls(activeUrlsRef.current);
+      activeUrlsRef.current = [];
+    };
+  }, []);
 
   useEffect(() => {
     if (!files || files.length === 0) return;
 
     let isMounted = true;
-    
+
     const processQueue = async () => {
       setIsProcessing(true);
       setProgress(0);
       const q = quality / 100;
-      
+
       const newResults = {};
-      
+      const newStatus = {};
+      const newErrors = {};
+      const runUrls = [];
+
       for (let i = 0; i < files.length; i++) {
         if (!isMounted) break;
+        newStatus[i] = 'processing';
+        setFileStatus({ ...newStatus });
         try {
           const res = await compressImage(files[i], format, q, scale);
+          if (!isMounted) {
+            revokeResultUrls([res?.originalUrl, res?.optimizedUrl]);
+            break;
+          }
+          if (res?.originalUrl) runUrls.push(res.originalUrl);
+          if (res?.optimizedUrl) runUrls.push(res.optimizedUrl);
           newResults[i] = res;
-          setProgress(Math.round(((i + 1) / files.length) * 100));
+          newStatus[i] = 'done';
         } catch (error) {
+          if (!isMounted) break;
           console.error(`Failed to compress ${files[i].name}`, error);
+          newErrors[i] = error?.message || 'Compression failed';
+          newStatus[i] = 'error';
+          newResults[i] = null;
         }
+        if (!isMounted) break;
+        setProgress(Math.round(((i + 1) / files.length) * 100));
+        setFileStatus({ ...newStatus });
+        setProcessingErrors({ ...newErrors });
       }
-      
+
       if (isMounted) {
+        const previousUrls = activeUrlsRef.current;
+        activeUrlsRef.current = runUrls;
         setResults(newResults);
         setIsProcessing(false);
+        setProgress(100);
+        revokeResultUrls(previousUrls);
+      } else {
+        revokeResultUrls(runUrls);
       }
     };
     
@@ -56,36 +97,46 @@ const Workspace = ({ files, setFiles, onReset }) => {
       processQueue();
     }, 600);
 
-    return () => { 
+    return () => {
       isMounted = false;
-      clearTimeout(timeoutId); 
+      clearTimeout(timeoutId);
     };
   }, [files, format, quality, scale]);
 
+  const successfulResults = React.useMemo(() =>
+    Object.keys(results).filter(i => results[i]?.blob && !processingErrors[i]).map(Number),
+  [results, processingErrors]);
+
+  const getOutputFilename = (sourceFile, res) => {
+    const nameWithoutExt = sourceFile.name.substring(0, sourceFile.name.lastIndexOf('.')) || sourceFile.name;
+    const ext = extensionForType(res?.format || res?.blob?.type || mimeForFormat(format));
+    return `${nameWithoutExt}-optimized.${ext}`;
+  };
+
   const handleDownloadAll = async () => {
-    if (Object.keys(results).length === 0) return;
-    
-    // Instead of multiple popups, generate a single ZIP file containing all compressed images.
+    if (successfulResults.length === 0) return;
+
+    // Single file: download the image directly. Only batches need a ZIP.
+    if (successfulResults.length === 1) {
+      const index = successfulResults[0];
+      const res = results[index];
+      const file = files[index];
+      if (!res?.blob || !file) return;
+      downloadBlob(res.blob, getOutputFilename(file, res));
+      return;
+    }
+
     const zip = new JSZip();
-    Object.keys(results).forEach(index => {
+    successfulResults.forEach(index => {
       const res = results[index];
       const file = files[index];
       if (res && res.blob) {
-        const nameWithoutExt = file.name.substring(0, file.name.lastIndexOf('.')) || file.name;
-        const ext = format.toLowerCase() === 'jpeg' ? 'jpg' : format.toLowerCase();
-        zip.file(`${nameWithoutExt}-optimized.${ext}`, res.blob);
+        zip.file(getOutputFilename(file, res), res.blob);
       }
     });
 
     const zipBlob = await zip.generateAsync({ type: 'blob' });
-    const url = URL.createObjectURL(zipBlob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `fileora-optimized-batch.zip`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    downloadBlob(zipBlob, `fileora-optimized-batch.zip`);
   };
 
   const removeFile = (indexToRemove, e) => {
@@ -108,9 +159,7 @@ const Workspace = ({ files, setFiles, onReset }) => {
     const file = files[activeFileIndex];
     if (!res || !res.blob) return;
 
-    const nameWithoutExt = file.name.substring(0, file.name.lastIndexOf('.')) || file.name;
-    const ext = format.toLowerCase() === 'jpeg' ? 'jpg' : format.toLowerCase();
-    const filename = `${nameWithoutExt}-optimized.${ext}`;
+    const filename = getOutputFilename(file, res);
     
     const shareFile = new File([res.blob], filename, { type: res.blob.type });
 
@@ -140,28 +189,26 @@ const Workspace = ({ files, setFiles, onReset }) => {
   const [isSharing, setIsSharing] = useState(false);
 
   const handleShareDirectly = async () => {
-    if (Object.keys(results).length === 0) return;
+    if (successfulResults.length === 0) return;
     setIsSharing(true);
     try {
       let finalBlob;
       let finalName;
 
-      if (files.length === 1) {
-        const res = results[0];
-        if (!res || !res.blob) return;
-        const nameWithoutExt = files[0].name.substring(0, files[0].name.lastIndexOf('.')) || files[0].name;
-        const ext = format.toLowerCase() === 'jpeg' ? 'jpg' : format.toLowerCase();
+      if (successfulResults.length === 1) {
+        const idx = successfulResults[0];
+        const res = results[idx];
+        const file = files[idx];
+        if (!res || !res.blob || !file) return;
         finalBlob = res.blob;
-        finalName = `${nameWithoutExt}-optimized.${ext}`;
+        finalName = getOutputFilename(file, res);
       } else {
         const zip = new JSZip();
-        Object.keys(results).forEach(index => {
+        successfulResults.forEach(index => {
           const res = results[index];
           const file = files[index];
-          if (res && res.blob) {
-            const nameWithoutExt = file.name.substring(0, file.name.lastIndexOf('.')) || file.name;
-            const ext = format.toLowerCase() === 'jpeg' ? 'jpg' : format.toLowerCase();
-            zip.file(`${nameWithoutExt}-optimized.${ext}`, res.blob);
+          if (res && res.blob && file) {
+            zip.file(getOutputFilename(file, res), res.blob);
           }
         });
         finalBlob = await zip.generateAsync({ type: 'blob' });
@@ -184,16 +231,17 @@ const Workspace = ({ files, setFiles, onReset }) => {
     const res = results[index];
     const source = files[index];
     if (!res?.blob || !source) return null;
-    const nameWithoutExt = source.name.substring(0, source.name.lastIndexOf('.')) || source.name;
-    const ext = format.toLowerCase() === 'jpeg' ? 'jpg' : format.toLowerCase();
-    return blobToHandoffFile(res.blob, `${nameWithoutExt}-optimized.${ext}`, res.blob.type);
+    return blobToHandoffFile(res.blob, getOutputFilename(source, res), res.blob.type);
   };
 
-  const getActiveHandoffFile = () => buildHandoffFile(activeFileIndex);
+  const getActiveHandoffFile = () => {
+    if (processingErrors[activeFileIndex]) return null;
+    return buildHandoffFile(activeFileIndex);
+  };
 
   const getAllHandoffFiles = () =>
-    Object.keys(results)
-      .map((key) => buildHandoffFile(Number(key)))
+    successfulResults
+      .map((index) => buildHandoffFile(index))
       .filter(Boolean);
 
   const totals = React.useMemo(() => {
@@ -202,7 +250,8 @@ const Workspace = ({ files, setFiles, onReset }) => {
     let count = 0;
     Object.keys(results).forEach(key => {
       const res = results[key];
-      if (res && res.optimizedSize) {
+      const idx = Number(key);
+      if (res && res.optimizedSize && !processingErrors[idx]) {
         orig += res.originalSize;
         opt += res.optimizedSize;
         count++;
@@ -214,7 +263,7 @@ const Workspace = ({ files, setFiles, onReset }) => {
       savings: orig ? ((orig - opt) / orig) * 100 : 0,
       count
     };
-  }, [results]);
+  }, [results, processingErrors]);
 
   return (
     <div className="container animate-fade-in" style={{ paddingBottom: '4rem', paddingTop: '1.5rem' }}>
@@ -237,7 +286,7 @@ const Workspace = ({ files, setFiles, onReset }) => {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
           
           {/* Main Canvas Area */}
-          <div className="card" style={{ minHeight: '280px', height: 'max(40vh, 280px)', maxHeight: '600px', padding: '0.75rem', display: 'flex', flexDirection: 'column' }}>
+          <div className="card compress-canvas" style={{ minHeight: '280px', height: 'max(40vh, 280px)', maxHeight: '600px', padding: '0.75rem', display: 'flex', flexDirection: 'column' }}>
             {isProcessing && !activeResult ? (
               <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'var(--text-tertiary)' }}>
                 <div style={{ marginBottom: '1rem' }}>Processing batch queue ({progress}%)...</div>
@@ -273,10 +322,22 @@ const Workspace = ({ files, setFiles, onReset }) => {
               </div>
             </div>
             
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', maxHeight: '200px', overflowY: 'auto', paddingRight: '0.5rem' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', maxHeight: '220px', overflowY: 'auto', paddingRight: '0.5rem' }}>
               {files.map((file, index) => {
                 const res = results[index];
                 const isActive = activeFileIndex === index;
+                const status = fileStatus[index] || 'pending';
+                const hasError = processingErrors[index];
+                const statusDot = (
+                  <span style={{
+                    width: '8px', height: '8px', borderRadius: '50%', display: 'inline-block', flexShrink: 0,
+                    backgroundColor: status === 'done' ? 'var(--success)'
+                      : status === 'error' ? 'var(--danger)'
+                      : status === 'processing' ? 'var(--accent-primary)'
+                      : 'var(--text-tertiary)',
+                    animation: status === 'processing' ? 'pulse 1s infinite' : 'none'
+                  }} />
+                );
                 return (
                   <div 
                     key={index}
@@ -290,15 +351,29 @@ const Workspace = ({ files, setFiles, onReset }) => {
                       borderRadius: 'var(--radius-md)', 
                       border: `1px solid ${isActive ? 'var(--accent-primary)' : 'var(--border-color)'}`,
                       cursor: 'pointer',
-                      transition: 'all 0.2s'
+                      transition: 'all 0.2s',
+                      opacity: hasError ? 0.6 : 1
                     }}
                   >
+                    {statusDot}
                     <FileImage size={20} color={isActive ? 'var(--accent-primary)' : 'var(--text-tertiary)'} />
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontSize: '0.875rem', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: 'var(--text-primary)' }}>
                         {file.name}
+                        {hasError && (
+                          <span style={{ marginLeft: '0.5rem', fontSize: '0.7rem', color: 'var(--danger)' }}>failed</span>
+                        )}
                       </div>
-                      {res ? (
+                      {status === 'processing' && !res ? (
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', marginTop: '2px' }}>
+                          <span style={{ color: 'var(--text-tertiary)' }}>
+                            Compressing {Math.round(progress)}%...
+                          </span>
+                          <span style={{ color: 'var(--accent-primary)', fontWeight: 600 }}>
+                            {Math.round(progress)}%
+                          </span>
+                        </div>
+                      ) : res ? (
                         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem' }}>
                           <span style={{ color: 'var(--text-secondary)' }}>
                             {formatBytes(res.originalSize)} → <span style={{ color: 'var(--accent-primary)', fontWeight: 600 }}>{formatBytes(res.optimizedSize)}</span>
@@ -308,13 +383,18 @@ const Workspace = ({ files, setFiles, onReset }) => {
                           </span>
                         </div>
                       ) : (
-                        <div style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>In queue...</div>
+                        <div style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>Waiting...</div>
+                      )}
+                      {hasError && (
+                        <div style={{ fontSize: '0.7rem', color: 'var(--danger)', marginTop: '2px' }}>
+                          {processingErrors[index]}
+                        </div>
                       )}
                     </div>
                     
                     <button 
                       onClick={(e) => removeFile(index, e)}
-                      style={{ padding: '0.5rem', color: 'var(--text-tertiary)', background: 'none', border: 'none', cursor: 'pointer' }}
+                      style={{ padding: '0.5rem', color: 'var(--text-tertiary)', background: 'none', border: 'none', cursor: 'pointer', flexShrink: 0 }}
                       onMouseOver={(e) => e.currentTarget.style.color = 'var(--danger)'}
                       onMouseOut={(e) => e.currentTarget.style.color = 'var(--text-tertiary)'}
                       title="Remove from queue"
@@ -338,14 +418,21 @@ const Workspace = ({ files, setFiles, onReset }) => {
             
             {totals.count > 0 && (
               <div style={{ padding: '0.75rem', backgroundColor: 'var(--bg-tertiary)', borderRadius: 'var(--radius-md)', marginBottom: '1.5rem', fontSize: '0.875rem' }}>
+                {Object.keys(processingErrors).length > 0 && (
+                  <div style={{ color: 'var(--danger)', fontSize: '0.75rem', marginBottom: '0.5rem', fontWeight: 500 }}>
+                    {Object.keys(processingErrors).length} file(s) failed to compress
+                  </div>
+                )}
                 <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
-                  <span>Total Size</span>
+                  <span>Total Size ({totals.count} files)</span>
                   <span>{formatBytes(totals.original)} → <span style={{ color: 'var(--accent-primary)', fontWeight: 600 }}>{formatBytes(totals.optimized)}</span></span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-secondary)' }}>
-                  <span>Total Savings</span>
+                  <span>{totals.savings >= 0 ? 'Total Savings' : 'Total Size Change'}</span>
                   <span style={{ color: totals.savings >= 0 ? 'var(--success)' : 'var(--danger)', fontWeight: 600 }}>
-                    {totals.savings >= 0 ? '-' : '+'}{Math.abs(totals.savings).toFixed(1)}%
+                    {totals.savings >= 0
+                      ? `-${Math.abs(totals.savings).toFixed(1)}% smaller`
+                      : `+${Math.abs(totals.savings).toFixed(1)}% larger`}
                   </span>
                 </div>
               </div>
@@ -415,8 +502,8 @@ const Workspace = ({ files, setFiles, onReset }) => {
               <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                 Output Format
               </label>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.5rem', background: 'var(--bg-tertiary)', padding: '0.25rem', borderRadius: 'var(--radius-lg)' }}>
-                {['WebP', 'JPEG', 'PNG'].map(fmt => (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.5rem', background: 'var(--bg-tertiary)', padding: '0.25rem', borderRadius: 'var(--radius-lg)' }}>
+                {['WebP', 'JPEG', 'PNG', 'AVIF'].map(fmt => (
                   <button
                     key={fmt}
                     onClick={() => setFormat(fmt)}
@@ -432,9 +519,15 @@ const Workspace = ({ files, setFiles, onReset }) => {
                     }}
                   >
                     {fmt}
+                  {fmt === 'AVIF' && (
+                    <span style={{ display: 'block', fontSize: '0.6rem', color: 'var(--text-tertiary)', marginTop: '2px' }}>beta</span>
+                  )}
                   </button>
                 ))}
               </div>
+              <p style={{ fontSize: '0.7rem', color: 'var(--text-tertiary)', marginTop: '0.5rem' }}>
+                AVIF uses canvas-based encoding. Smaller files, wider browser support coming.
+              </p>
             </div>
 
             {/* Scale / Resize Slider */}
@@ -489,15 +582,15 @@ const Workspace = ({ files, setFiles, onReset }) => {
             <div style={{ display: 'flex', gap: '0.75rem' }}>
               <button 
                 className="btn btn-primary btn-gradient" 
-                style={{ flex: 1, padding: '1rem', fontSize: '1rem', borderRadius: 'var(--radius-lg)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', background: 'linear-gradient(to right, #6EE7B7, #3B82F6)', color: '#000', fontWeight: 'bold' }}
+                style={{ flex: 1, padding: '1rem', fontSize: '1rem', borderRadius: 'var(--radius-lg)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', background: 'linear-gradient(to right, var(--accent-primary), var(--accent-hover))', color: '#fff', fontWeight: 'bold' }}
                 onClick={handleDownloadAll}
-                disabled={Object.keys(results).length === 0 || isProcessing}
+                disabled={successfulResults.length === 0 || isProcessing}
               >
                 {isProcessing ? (
                   <span>Processing...</span>
                 ) : (
                   <>
-                    <Download size={20} /> {files.length > 1 ? 'Download ZIP' : 'Download Image'}
+                    <Download size={20} /> {successfulResults.length > 1 ? `Download ZIP (${successfulResults.length} files)` : 'Download Image'}
                   </>
                 )}
               </button>
@@ -506,14 +599,14 @@ const Workspace = ({ files, setFiles, onReset }) => {
                 className="btn btn-secondary" 
                 style={{ padding: '1rem', borderRadius: 'var(--radius-lg)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-primary)' }}
                 onClick={handleShareActiveFile}
-                disabled={!activeResult || isProcessing}
+                disabled={!activeResult || isProcessing || !!processingErrors[activeFileIndex]}
                 title="Share active image"
               >
                 <Share size={20} />
               </button>
             </div>
             
-            {Object.keys(results).length > 0 && !isProcessing && (
+            {successfulResults.length > 0 && !isProcessing && (
               <button 
                 className="btn btn-secondary" 
                 style={{ 
@@ -531,7 +624,7 @@ const Workspace = ({ files, setFiles, onReset }) => {
                 disabled={isSharing}
               >
                 <Share2 size={20} style={{ color: 'var(--accent-primary)' }} />
-                <span>{isSharing ? 'Preparing Share...' : (files.length > 1 ? 'Share ZIP Directly (P2P)' : 'Share Directly (P2P)')}</span>
+                <span>{isSharing ? 'Preparing Share...' : (successfulResults.length > 1 ? `Share ${successfulResults.length} files (P2P)` : 'Share Directly (P2P)')}</span>
               </button>
             )}
 
@@ -540,7 +633,7 @@ const Workspace = ({ files, setFiles, onReset }) => {
               file={files.length === 1 ? getActiveHandoffFile() : null}
               files={files.length > 1 ? getAllHandoffFiles() : null}
               restoreFiles={files}
-              disabled={Object.keys(results).length === 0 || isProcessing}
+              disabled={successfulResults.length === 0 || isProcessing}
             />
           </div>
 

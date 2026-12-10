@@ -1,12 +1,14 @@
 import { Link } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
 
-export default function ToolCard({ href, icon, title, description, badge, formats }) {
-  const live = badge === 'Live' || badge === 'New' || !badge
+export default function ToolCard({ href, icon, title, description, badge, formats, category = 'image' }) {
+  const live = badge !== 'Soon'
   const content = (
     <>
       <div className="tool-card-top">
-        <span className="tool-icon">{icon}</span>
+        <span className={`tool-icon tool-icon-badge cat-${category}`} aria-hidden="true">
+          {icon}
+        </span>
         {badge && <span className={`status-badge ${live ? 'live' : 'soon'}`}>{badge}</span>}
       </div>
       <h3>{title}</h3>
@@ -23,7 +25,7 @@ export default function ToolCard({ href, icon, title, description, badge, format
   }
 
   return (
-    <Link className="tool-card" to={href}>
+    <Link className={`tool-card cat-${category}`} to={href}>
       {content}
     </Link>
   )

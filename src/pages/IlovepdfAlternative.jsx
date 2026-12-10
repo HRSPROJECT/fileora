@@ -98,11 +98,11 @@ export default function IlovepdfAlternative() {
       <main className="tool-main">
         {/* Hero Section */}
         <section className="tool-hero container" style={{ textAlign: 'center', maxWidth: '800px', margin: '40px auto 60px auto' }}>
-          <div className="badge animate-fade-in" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: 'rgba(110, 231, 183, 0.1)', color: '#6EE7B7', border: '1px solid rgba(110, 231, 183, 0.2)', marginBottom: '16px' }}>
+          <div className="badge animate-fade-in" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: 'var(--accent-subtle)', color: 'var(--accent-primary)', border: '1px solid var(--accent-subtle)', marginBottom: '16px' }}>
             <Shield size={12} /> 100% Secure Client-Side Engine
           </div>
           <h1 style={{ fontSize: '2.5rem', fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--text-primary)', marginBottom: '16px', lineHeight: 1.2 }}>
-            The Ultimate Privacy-First <span style={{ background: 'linear-gradient(135deg, #3B82F6, #10B981)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>iLovePDF Alternative</span>
+            The Ultimate Privacy-First <span style={{ background: 'linear-gradient(135deg, var(--accent-primary), var(--accent-hover))', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>iLovePDF Alternative</span>
           </h1>
           <p style={{ fontSize: '1.1rem', color: 'var(--text-secondary)', lineHeight: 1.6, marginBottom: '24px' }}>
             Why upload private, confidential documents to external servers? Compress, merge, split, convert, and sign PDF files 100% locally in your browser. Absolute safety, zero signup, and no size limits.
@@ -235,7 +235,7 @@ export default function IlovepdfAlternative() {
                 className="tool-hover-card"
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: '11px', fontWeight: 700, background: 'var(--bg-tertiary)', color: '#6EE7B7', padding: '2px 8px', borderRadius: '4px', border: '1px solid var(--border-color)' }}>{t.badge}</span>
+                  <span style={{ fontSize: '11px', fontWeight: 700, background: 'var(--bg-tertiary)', color: 'var(--accent-primary)', padding: '2px 8px', borderRadius: '4px', border: '1px solid var(--border-color)' }}>{t.badge}</span>
                   <span style={{ color: 'var(--text-tertiary)' }}><ArrowRight size={14} /></span>
                 </div>
                 <h3 style={{ fontSize: '1.1rem', fontWeight: 600, color: 'var(--text-primary)', marginTop: '4px' }}>{t.title}</h3>
