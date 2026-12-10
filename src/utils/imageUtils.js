@@ -55,29 +55,72 @@ export const compressAvifFallback = async (file, quality = 0.8, maxDimension = 3
   };
 };
 
-export const compressImage = async (file, format = 'image/webp', quality = 0.8, scale = 100) => {
+const SUPPORTED_MIME = new Set([AVIF_MIME, 'image/jpeg', 'image/png', 'image/webp']);
+
+const mimeForRequestedFormat = (format, originalType) => {
+  const value = (format || '').toLowerCase();
+  if (value === 'original' || value === 'keep') {
+    return SUPPORTED_MIME.has(originalType) ? originalType : 'image/webp';
+  }
+  if (value === 'jpeg' || value === 'jpg') return 'image/jpeg';
+  if (value === 'png') return 'image/png';
+  if (value === 'avif') return AVIF_MIME;
+  return 'image/webp';
+};
+
+const qualitySteps = (quality) => {
+  const start = Math.max(0.15, Math.min(1, quality));
+  const steps = [start];
+  for (const q of [0.78, 0.68, 0.58, 0.48, 0.38, 0.3, 0.22]) {
+    if (q < start - 0.01) steps.push(q);
+  }
+  return steps;
+};
+
+const compressAvifToTarget = async (file, quality, maxDimension, targetBytes) => {
+  let best = null;
+  const dimensions = [maxDimension, Math.round(maxDimension * 0.85), Math.round(maxDimension * 0.7)];
+  for (const dimension of dimensions) {
+    for (const q of qualitySteps(quality)) {
+      const candidate = await compressAvifFallback(file, q, Math.max(1, dimension));
+      if (!best || candidate.file.size < best.file.size) best = candidate;
+      if (candidate.file.size <= targetBytes) return candidate;
+    }
+  }
+  return best;
+};
+
+export const compressImage = async (file, format = 'image/webp', quality = 0.8, scale = 100, options = {}) => {
   try {
     // Basic validation
     if (!file || !file.type.startsWith('image/')) {
       throw new Error('Invalid file type. Please upload an image.');
     }
 
+    const { targetBytes = 0, maxWidth = 0 } = options;
+
     // Get original dimensions to apply scale
     const { image: img, url: tempUrl } = await loadImage(file);
-    const maxOriginalDimension = Math.max(img.naturalWidth || img.width || 3840, img.naturalHeight || img.height || 3840);
+    const naturalWidth = img.naturalWidth || img.width || 3840;
+    const naturalHeight = img.naturalHeight || img.height || 3840;
+    const maxOriginalDimension = Math.max(naturalWidth, naturalHeight);
     URL.revokeObjectURL(tempUrl);
-    const targetDimension = Math.floor(maxOriginalDimension * (scale / 100));
 
-    const formatLower = format.toLowerCase();
-    let mimeType = 'image/webp';
-    if (formatLower === 'jpeg' || formatLower === 'jpg') mimeType = 'image/jpeg';
-    else if (formatLower === 'png') mimeType = 'image/png';
-    else if (formatLower === 'avif') mimeType = AVIF_MIME;
+    let targetDimension = Math.floor(maxOriginalDimension * (scale / 100));
+    if (maxWidth > 0) {
+      targetDimension = Math.min(targetDimension || maxOriginalDimension, maxWidth);
+    }
+    targetDimension = Math.max(1, Math.min(targetDimension, 3840));
+
+    const mimeType = mimeForRequestedFormat(format, file.type);
 
     // AVIF: use canvas fallback instead of browser-image-compression,
     // which does not reliably emit AVIF across browsers.
     if (mimeType === AVIF_MIME) {
-      const { file: avifFile, mime: outMime } = await compressAvifFallback(file, quality, Math.min(targetDimension, 3840));
+      const result = targetBytes > 0
+        ? await compressAvifToTarget(file, quality, targetDimension, targetBytes)
+        : await compressAvifFallback(file, quality, targetDimension);
+      const { file: avifFile, mime: outMime } = result;
       const originalUrl = URL.createObjectURL(file);
       const optimizedUrl = URL.createObjectURL(avifFile);
       return {
@@ -88,24 +131,36 @@ export const compressImage = async (file, format = 'image/webp', quality = 0.8, 
         originalUrl,
         optimizedUrl,
         format: outMime,
+        metTarget: targetBytes > 0 ? avifFile.size <= targetBytes : true,
       };
     }
 
-    const options = {
-      maxSizeMB: Math.max(file.size / 1024 / 1024, 0.05),
-      maxWidthOrHeight: Math.min(targetDimension, 3840),
-      useWebWorker: true,
-      libURL: IMAGE_COMPRESSION_LIB_URL,
-      fileType: mimeType,
-      initialQuality: quality,
-      alwaysKeepResolution: scale === 100,
-    };
+    let compressedFile = null;
+    for (const q of targetBytes > 0 ? qualitySteps(quality) : [quality]) {
+      const compressionOptions = {
+        maxSizeMB: targetBytes > 0
+          ? targetBytes / 1024 / 1024
+          : Math.max(file.size / 1024 / 1024, 0.05),
+        maxWidthOrHeight: targetDimension,
+        useWebWorker: true,
+        libURL: IMAGE_COMPRESSION_LIB_URL,
+        fileType: mimeType,
+        initialQuality: q,
+        alwaysKeepResolution: scale === 100 && targetDimension === Math.min(maxOriginalDimension, 3840),
+      };
+      const candidate = await imageCompression(file, compressionOptions);
+      if (!compressedFile || candidate.size < compressedFile.size) compressedFile = candidate;
+      if (targetBytes <= 0 || candidate.size <= targetBytes) break;
+    }
 
-    let compressedFile = await imageCompression(file, options);
-
-    // Failsafe: if the output is somehow LARGER than the original,
-    // AND they didn't request a format change or resize, return the original.
-    if (compressedFile.size >= file.size && file.type === mimeType && scale === 100) {
+    // Failsafe: only keep the original when no size target was requested.
+    if (
+      targetBytes <= 0 &&
+      compressedFile.size >= file.size &&
+      file.type === mimeType &&
+      scale === 100 &&
+      maxWidth <= 0
+    ) {
       compressedFile = file;
     }
 
@@ -120,6 +175,7 @@ export const compressImage = async (file, format = 'image/webp', quality = 0.8, 
       originalUrl,
       optimizedUrl,
       format: mimeType,
+      metTarget: targetBytes > 0 ? compressedFile.size <= targetBytes : true,
     };
   } catch (error) {
     console.error('Image compression error:', error);

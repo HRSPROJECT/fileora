@@ -14,9 +14,11 @@ const Workspace = ({ files, setFiles, onReset }) => {
   const [activeFileIndex, setActiveFileIndex] = useState(0);
   
   // Global Settings
-  const [format, setFormat] = useState('WebP');
+  const [format, setFormat] = useState('Original');
   const [quality, setQuality] = useState(80);
   const [scale, setScale] = useState(100);
+  const [targetKB, setTargetKB] = useState('');
+  const [maxWidth, setMaxWidth] = useState('');
   
   const [results, setResults] = useState({});
   const [isProcessing, setIsProcessing] = useState(false);
@@ -47,6 +49,8 @@ const Workspace = ({ files, setFiles, onReset }) => {
       setIsProcessing(true);
       setProgress(0);
       const q = quality / 100;
+      const targetBytes = Number(targetKB) > 0 ? Number(targetKB) * 1024 : 0;
+      const maxWidthPx = Number(maxWidth) > 0 ? Number(maxWidth) : 0;
 
       const newResults = {};
       const newStatus = {};
@@ -58,7 +62,7 @@ const Workspace = ({ files, setFiles, onReset }) => {
         newStatus[i] = 'processing';
         setFileStatus({ ...newStatus });
         try {
-          const res = await compressImage(files[i], format, q, scale);
+          const res = await compressImage(files[i], format, q, scale, { targetBytes, maxWidth: maxWidthPx });
           if (!isMounted) {
             revokeResultUrls([res?.originalUrl, res?.optimizedUrl]);
             break;
@@ -101,7 +105,7 @@ const Workspace = ({ files, setFiles, onReset }) => {
       isMounted = false;
       clearTimeout(timeoutId);
     };
-  }, [files, format, quality, scale]);
+  }, [files, format, quality, scale, targetKB, maxWidth]);
 
   const successfulResults = React.useMemo(() =>
     Object.keys(results).filter(i => results[i]?.blob && !processingErrors[i]).map(Number),
@@ -502,8 +506,8 @@ const Workspace = ({ files, setFiles, onReset }) => {
               <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                 Output Format
               </label>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.5rem', background: 'var(--bg-tertiary)', padding: '0.25rem', borderRadius: 'var(--radius-lg)' }}>
-                {['WebP', 'JPEG', 'PNG', 'AVIF'].map(fmt => (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(72px, 1fr))', gap: '0.5rem', background: 'var(--bg-tertiary)', padding: '0.25rem', borderRadius: 'var(--radius-lg)' }}>
+                {['Original', 'WebP', 'JPEG', 'PNG', 'AVIF'].map(fmt => (
                   <button
                     key={fmt}
                     onClick={() => setFormat(fmt)}
@@ -526,8 +530,36 @@ const Workspace = ({ files, setFiles, onReset }) => {
                 ))}
               </div>
               <p style={{ fontSize: '0.7rem', color: 'var(--text-tertiary)', marginTop: '0.5rem' }}>
-                AVIF uses canvas-based encoding. Smaller files, wider browser support coming.
+                “Original” keeps each file’s format. AVIF uses canvas encoding.
               </p>
+            </div>
+
+            {/* Target size + max width */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '0.75rem', marginBottom: '1.5rem' }}>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                Target size (KB, optional)
+                <input
+                  type="number"
+                  min="10"
+                  inputMode="numeric"
+                  placeholder="Auto (e.g. 100)"
+                  value={targetKB}
+                  onChange={(e) => setTargetKB(e.target.value)}
+                  style={{ minHeight: '44px', padding: '0 0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', background: 'var(--bg-primary)', color: 'var(--text-primary)', fontSize: '16px' }}
+                />
+              </label>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                Max width (px, optional)
+                <input
+                  type="number"
+                  min="1"
+                  inputMode="numeric"
+                  placeholder="Keep original width"
+                  value={maxWidth}
+                  onChange={(e) => setMaxWidth(e.target.value)}
+                  style={{ minHeight: '44px', padding: '0 0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', background: 'var(--bg-primary)', color: 'var(--text-primary)', fontSize: '16px' }}
+                />
+              </label>
             </div>
 
             {/* Scale / Resize Slider */}

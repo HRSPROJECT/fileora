@@ -8,6 +8,26 @@ export const isOpfsSupported = () => {
   return typeof navigator !== 'undefined' && 'storage' in navigator && typeof navigator.storage.getDirectory === 'function';
 };
 
+// OPFS is shared by every tab on the origin. Fixed filenames plus a global
+// clear let one tab delete another tab's in-progress video. Namespace every
+// file to this page session and serialize writes/clears within the tab.
+const SESSION_PREFIX = (() => {
+  try {
+    return `fileora-session-${crypto.randomUUID()}-`;
+  } catch {
+    return `fileora-session-${Date.now()}-${Math.random().toString(36).slice(2)}-`;
+  }
+})();
+
+const scopedName = (fileName) => `${SESSION_PREFIX}${fileName}`;
+
+let opfsQueue = Promise.resolve();
+const enqueueOpfs = (operation) => {
+  const result = opfsQueue.then(operation, operation);
+  opfsQueue = result.catch(() => {});
+  return result;
+};
+
 /**
  * Saves a File or Blob directly to the browser's sandbox disk space
  * @param {string} fileName
@@ -18,12 +38,14 @@ export const saveToOPFS = async (fileName, blobOrFile) => {
   if (!isOpfsSupported()) {
     throw new Error('OPFS storage is not supported in this browser.');
   }
-  const root = await navigator.storage.getDirectory();
-  const fileHandle = await root.getFileHandle(fileName, { create: true });
-  const writable = await fileHandle.createWritable();
-  await writable.write(blobOrFile);
-  await writable.close();
-  return fileHandle;
+  return enqueueOpfs(async () => {
+    const root = await navigator.storage.getDirectory();
+    const fileHandle = await root.getFileHandle(scopedName(fileName), { create: true });
+    const writable = await fileHandle.createWritable();
+    await writable.write(blobOrFile);
+    await writable.close();
+    return fileHandle;
+  });
 };
 
 /**
@@ -36,7 +58,7 @@ export const getFromOPFS = async (fileName) => {
     throw new Error('OPFS storage is not supported in this browser.');
   }
   const root = await navigator.storage.getDirectory();
-  const fileHandle = await root.getFileHandle(fileName);
+  const fileHandle = await root.getFileHandle(scopedName(fileName));
   return await fileHandle.getFile();
 };
 
@@ -48,8 +70,10 @@ export const getFromOPFS = async (fileName) => {
 export const deleteFromOPFS = async (fileName) => {
   if (!isOpfsSupported()) return;
   try {
-    const root = await navigator.storage.getDirectory();
-    await root.removeEntry(fileName, { recursive: true });
+    await enqueueOpfs(async () => {
+      const root = await navigator.storage.getDirectory();
+      await root.removeEntry(scopedName(fileName), { recursive: true });
+    });
   } catch (err) {
     if (err?.name !== 'NotFoundError') {
       console.warn(`OPFS: Failed to delete file ${fileName}:`, err);
@@ -57,24 +81,22 @@ export const deleteFromOPFS = async (fileName) => {
   }
 };
 
-let clearQueue = Promise.resolve();
-
 const isBenignOpfsError = (err) =>
   err?.name === 'NotFoundError' || err?.name === 'NoModificationAllowedError';
 
 /**
- * Clears the entire Origin Private File System directory for this app session.
- * Serialized so concurrent callers (StrictMode, reset, mount) do not race.
+ * Clears only this tab's Origin Private File System files.
+ * Serialized with saves/deletes so a reset cannot delete an in-progress write,
+ * and other Fileora tabs keep their own files.
  * @returns {Promise<void>}
  */
 export const clearOPFSSandbox = async () => {
   if (!isOpfsSupported()) return;
-
-  clearQueue = clearQueue
-    .then(() => clearOPFSSandboxInternal())
-    .catch(() => {});
-
-  return clearQueue;
+  try {
+    await enqueueOpfs(clearOPFSSandboxInternal);
+  } catch {
+    // clearOPFSSandboxInternal handles its own errors.
+  }
 };
 
 const clearOPFSSandboxInternal = async () => {
@@ -82,7 +104,7 @@ const clearOPFSSandboxInternal = async () => {
     const root = await navigator.storage.getDirectory();
     const names = [];
     for await (const name of root.keys()) {
-      names.push(name);
+      if (name.startsWith(SESSION_PREFIX)) names.push(name);
     }
 
     if (names.length === 0) return;

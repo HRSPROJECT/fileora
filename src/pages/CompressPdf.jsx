@@ -24,6 +24,36 @@ const TARGET_PRESETS = {
   '500kb': 500 * 1024,
 }
 
+const PDF_PRESETS = {
+  recommended: {
+    label: 'Recommended',
+    desc: '144 DPI · Q75 · Vector text kept',
+    dpi: 144,
+    quality: 75,
+    grayscale: false,
+    stripMetadata: false,
+    forceRasterize: false,
+  },
+  high: {
+    label: 'High Quality',
+    desc: '200 DPI · Q88 · Print-ready',
+    dpi: 200,
+    quality: 88,
+    grayscale: false,
+    stripMetadata: false,
+    forceRasterize: false,
+  },
+  extreme: {
+    label: 'Extreme',
+    desc: '96 DPI · Q55 · Strip metadata',
+    dpi: 96,
+    quality: 55,
+    grayscale: false,
+    stripMetadata: true,
+    forceRasterize: true,
+  },
+}
+
 const MAX_RENDER_SCALE = 3
 const MAX_PAGE_PIXELS = 4_000_000
 const DEFAULT_QUALITY_STEPS = [0.78, 0.68, 0.58, 0.48, 0.38, 0.3]
@@ -44,13 +74,19 @@ function targetLongEdge(numPages) {
   return 900
 }
 
-function createPassSpec(numPages, targetBytes) {
+function createPassSpec(numPages, targetBytes, options = {}) {
+  const requestedQuality = clamp((options.quality ?? 75) / 100, 0.15, 0.95)
+  const requestedDpi = clamp(options.dpi ?? 144, 48, 600)
+  const dpiLongEdge = Math.round(requestedDpi * 11.69)
+  const steps = [requestedQuality, ...DEFAULT_QUALITY_STEPS.filter((q) => q < requestedQuality - 0.01)]
   return {
     // Reserve a little room for PDF structure. Spending the full budget on
     // page images would leave no space for the document itself.
     perPage: Math.max(2 * 1024, (targetBytes * 0.86) / Math.max(1, numPages)),
-    longEdge: targetLongEdge(numPages),
-    qualitySteps: DEFAULT_QUALITY_STEPS,
+    longEdge: Math.min(targetLongEdge(numPages), dpiLongEdge),
+    qualitySteps: steps,
+    grayscale: Boolean(options.grayscale),
+    stripMetadata: Boolean(options.stripMetadata),
   }
 }
 
@@ -208,6 +244,32 @@ function pdfErrorMessage(err) {
   return 'Could not read this PDF. It may be damaged or use an unsupported feature.'
 }
 
+async function rewritePdfMetadata(source, stripMetadata) {
+  if (!stripMetadata) return null
+  try {
+    const doc = await PDFDocument.load(new Uint8Array(await source.arrayBuffer()), {
+      ignoreEncryption: true,
+      updateMetadata: false,
+    })
+    if (doc.isEncrypted) return null
+    doc.setTitle('')
+    doc.setSubject('')
+    doc.setKeywords([])
+    doc.setProducer('')
+    doc.setCreator('')
+    const bytes = await doc.save({ useObjectStreams: true })
+    return {
+      blob: new Blob([bytes], { type: 'application/pdf' }),
+      size: bytes.byteLength,
+      pageCount: doc.getPageCount(),
+      preservedText: true,
+      metTarget: false,
+    }
+  } catch {
+    return null
+  }
+}
+
 async function encodeCanvas(canvas, type, quality) {
   if (typeof canvas.toBlob === 'function') {
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, type, quality))
@@ -264,6 +326,18 @@ async function buildRasterizedPdf(pdf, spec, { onPage, isCancelled } = {}) {
       await page.render({ canvasContext: context, viewport, background: '#ffffff' }).promise
       if (isCancelled?.()) throw new DOMException('Cancelled', 'AbortError')
 
+      if (spec.grayscale) {
+        const imageData = context.getImageData(0, 0, canvas.width, canvas.height)
+        const data = imageData.data
+        for (let i = 0; i < data.length; i += 4) {
+          const value = Math.round(data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114)
+          data[i] = value
+          data[i + 1] = value
+          data[i + 2] = value
+        }
+        context.putImageData(imageData, 0, 0)
+      }
+
       // Lossless PNG is often smaller than JPEG for clean text pages and
       // keeps glyph edges perfectly sharp. Use it whenever it fits the budget.
       const budget = spec.perPage * 1.15
@@ -315,14 +389,23 @@ async function buildRasterizedPdf(pdf, spec, { onPage, isCancelled } = {}) {
     onPage?.(index, total)
   }
 
-  out.setTitle('Optimized by Fileora')
-  out.setProducer('Fileora Online Compressor')
+  if (spec.stripMetadata) {
+    out.setTitle('')
+    out.setSubject('')
+    out.setKeywords([])
+    out.setProducer('')
+    out.setCreator('')
+  } else {
+    out.setTitle('Optimized by Fileora')
+    out.setProducer('Fileora Online Compressor')
+  }
   const bytes = await out.save({ useObjectStreams: true })
   return { blob: new Blob([bytes], { type: 'application/pdf' }), size: bytes.byteLength }
 }
 
-async function rasterizeToTarget(source, targetBytes, { onPage, isCancelled } = {}) {
-  if (source.size <= targetBytes) {
+async function rasterizeToTarget(source, targetBytes, { onPage, isCancelled, options = {} } = {}) {
+  const needsRaster = Boolean(options.forceRasterize || options.grayscale)
+  if (source.size <= targetBytes && !needsRaster && !options.stripMetadata) {
     return { blob: source, size: source.size, metTarget: true, unchanged: true, withinTarget: true }
   }
 
@@ -330,10 +413,16 @@ async function rasterizeToTarget(source, targetBytes, { onPage, isCancelled } = 
   // the document. This keeps every glyph selectable and is the correct path
   // for text-heavy PDFs that repeat a header/logo on every page.
   let optimized = null
-  try {
-    optimized = await dedupePdfImages(source)
-  } catch {
-    optimized = null
+  if (!needsRaster) {
+    try {
+      optimized = await dedupePdfImages(source)
+    } catch {
+      optimized = null
+    }
+    if (options.stripMetadata) {
+      const stripped = await rewritePdfMetadata(optimized?.blob || source, true)
+      if (stripped) optimized = { ...(optimized || {}), ...stripped }
+    }
   }
   if (optimized) {
     onPage?.(1, 1)
@@ -361,7 +450,7 @@ async function rasterizeToTarget(source, targetBytes, { onPage, isCancelled } = 
   }
 
   try {
-    const first = createPassSpec(pdf.numPages, targetBytes)
+    const first = createPassSpec(pdf.numPages, targetBytes, options)
     const passes = [
       first,
       {
@@ -410,6 +499,12 @@ export default function CompressPdf() {
   const [pageCount, setPageCount] = useState(0)
   const [targetSize, setTargetSize] = useState('200kb') // '100kb', '200kb', '500kb', 'custom'
   const [customQuality, setCustomQuality] = useState(70)
+  const [pdfPreset, setPdfPreset] = useState('recommended')
+  const [pdfDpi, setPdfDpi] = useState(144)
+  const [pdfQuality, setPdfQuality] = useState(75)
+  const [pdfGrayscale, setPdfGrayscale] = useState(false)
+  const [pdfStripMetadata, setPdfStripMetadata] = useState(false)
+  const [pdfRasterize, setPdfRasterize] = useState(false)
   const [processing, setProcessing] = useState(false)
   const [progress, setProgress] = useState(null)
   const runIdRef = useRef(0)
@@ -511,6 +606,13 @@ export default function CompressPdf() {
         try {
           const result = await rasterizeToTarget(source, targetBytes, {
             isCancelled,
+            options: {
+              dpi: pdfDpi,
+              quality: pdfQuality,
+              grayscale: pdfGrayscale,
+              stripMetadata: pdfStripMetadata,
+              forceRasterize: pdfRasterize,
+            },
             onPage: (page, total) => {
               if (isCancelled()) return
               const fileShare = 100 / files.length
@@ -557,7 +659,7 @@ export default function CompressPdf() {
     }, 300)
     return () => clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [files, targetSize, customQuality])
+  }, [files, targetSize, customQuality, pdfDpi, pdfQuality, pdfGrayscale, pdfStripMetadata, pdfRasterize])
 
   const handleDownload = () => {
     if (!compressedBlob || !file) return
@@ -743,6 +845,103 @@ export default function CompressPdf() {
                   </div>
                 </div>
               )}
+
+              {/* Compression presets */}
+              <div>
+                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '8px', textTransform: 'uppercase' }}>Quality Preset</label>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px' }}>
+                  {Object.entries(PDF_PRESETS).map(([key, preset]) => {
+                    const active = pdfPreset === key
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => {
+                          setPdfPreset(key)
+                          setPdfDpi(preset.dpi)
+                          setPdfQuality(preset.quality)
+                          setPdfGrayscale(preset.grayscale)
+                          setPdfStripMetadata(preset.stripMetadata)
+                          setPdfRasterize(preset.forceRasterize)
+                        }}
+                        style={{
+                          padding: '10px',
+                          borderRadius: '6px',
+                          backgroundColor: active ? 'var(--accent-subtle)' : 'var(--bg-primary)',
+                          border: `2px solid ${active ? 'var(--accent-primary)' : 'var(--border-color)'}`,
+                          color: 'var(--text-primary)',
+                          textAlign: 'left',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <div style={{ fontWeight: 700, fontSize: '13px' }}>{preset.label}</div>
+                        <div style={{ fontSize: '10px', lineHeight: 1.35, color: 'var(--text-secondary)', marginTop: '2px' }}>{preset.desc}</div>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <details open style={{ background: 'var(--bg-primary)', borderRadius: '6px', border: '1px solid var(--border-color)', padding: '10px 12px' }}>
+                <summary style={{ cursor: 'pointer', fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                  Advanced options (DPI, quality, grayscale, rasterize)
+                </summary>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '12px' }}>
+                  <div>
+                    <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Image resolution (DPI)</div>
+                    <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                      {[72, 100, 144, 200, 300].map((value) => (
+                        <button
+                          key={value}
+                          type="button"
+                          onClick={() => { setPdfDpi(value); setPdfPreset('custom') }}
+                          style={{
+                            minWidth: '48px',
+                            minHeight: '40px',
+                            borderRadius: '6px',
+                            border: `2px solid ${pdfDpi === value ? 'var(--accent-primary)' : 'var(--border-color)'}`,
+                            background: pdfDpi === value ? 'var(--accent-subtle)' : 'var(--bg-secondary)',
+                            color: 'var(--text-primary)',
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {value}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginBottom: '4px' }}>
+                      <span style={{ fontWeight: 600, color: 'var(--text-secondary)' }}>Image quality</span>
+                      <span style={{ fontWeight: 700 }}>{pdfQuality}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="30"
+                      max="95"
+                      value={pdfQuality}
+                      onChange={(e) => { setPdfQuality(parseInt(e.target.value)); setPdfPreset('custom') }}
+                      className="slider"
+                      style={{ width: '100%' }}
+                    />
+                  </div>
+
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '10px', minHeight: '40px', fontSize: '13px', color: 'var(--text-primary)' }}>
+                    <input type="checkbox" checked={pdfGrayscale} onChange={(e) => { setPdfGrayscale(e.target.checked); setPdfPreset('custom') }} />
+                    Grayscale (black &amp; white, extra size reduction)
+                  </label>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '10px', minHeight: '40px', fontSize: '13px', color: 'var(--text-primary)' }}>
+                    <input type="checkbox" checked={pdfStripMetadata} onChange={(e) => { setPdfStripMetadata(e.target.checked); setPdfPreset('custom') }} />
+                    Strip metadata (author, title, software tags)
+                  </label>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '10px', minHeight: '40px', fontSize: '13px', color: 'var(--text-primary)' }}>
+                    <input type="checkbox" checked={pdfRasterize} onChange={(e) => { setPdfRasterize(e.target.checked); setPdfPreset('custom') }} />
+                    Rasterize pages (turns text into images — best for scans or extreme size)
+                  </label>
+                </div>
+              </details>
 
               {/* Targets grid */}
               <div>

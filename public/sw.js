@@ -3,7 +3,7 @@
  * Local Vite dev (localhost:5173) is never intercepted — see shouldBypassFetch().
  */
 
-const CACHE_NAME = 'fileora-cache-v9';
+const CACHE_NAME = 'fileora-cache-v10';
 
 const ASSETS_TO_CACHE = [
   '/',

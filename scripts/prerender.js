@@ -276,58 +276,29 @@ function generateServiceWorker() {
     return;
   }
   
-  const getFilesRecursively = (dir) => {
-    let results = [];
-    const list = fs.readdirSync(dir);
-    list.forEach((file) => {
-      const filePath = path.join(dir, file);
-      const stat = fs.statSync(filePath);
-      if (stat && stat.isDirectory()) {
-        results = results.concat(getFilesRecursively(filePath));
-      } else {
-        results.push(filePath);
-      }
-    });
-    return results;
-  };
-  
-  const allFiles = getFilesRecursively(DIST_DIR);
-  
-  const assetsToCache = allFiles
-    .map(file => {
-      const relativePath = path.relative(DIST_DIR, file);
-      return '/' + relativePath.replace(/\\/g, '/');
-    })
-    .filter(url => {
-      const excludePatterns = [
-        /^\/sw\.js$/,
-        /^\/_headers$/,
-        /^\/_redirects$/,
-        /\.DS_Store$/,
-        /^\/fileora\.code-workspace$/,
-        /^\/4bc7f66f2d2d48e7b2fdb759fb2eb4f5\.txt$/,
-        /^\/assets\/ffmpeg-core-[^/]+\.(js|wasm)$/
-      ];
-      return !excludePatterns.some(pattern => pattern.test(url));
-    });
-    
-  if (!assetsToCache.includes('/')) {
-    assetsToCache.unshift('/');
-  }
-  
-  console.log(`Found ${assetsToCache.length} local production assets to pre-cache.`);
-  
+  // Keep first-load install tiny. Tool chunks are cached on demand by the
+  // fetch handler when their route is actually visited.
+  const coreAssets = [
+    '/',
+    '/index.html',
+    '/favicon.svg',
+    '/pwa-icon.svg',
+    '/icon-192.png',
+    '/icon-512.png',
+    '/apple-touch-icon.png',
+    '/manifest.json',
+  ];
+
+  const indexHtml = fs.readFileSync(path.join(DIST_DIR, 'index.html'), 'utf-8');
+  const entryAssets = [...indexHtml.matchAll(/(?:src|href)="(\/assets\/[^"]+\.(?:js|css))"/g)]
+    .map((match) => match[1]);
+  const assetsToCache = [...new Set([...coreAssets, ...entryAssets])];
+
+  console.log(`Pre-caching ${assetsToCache.length} core app-shell assets (on-demand tool caching enabled).`);
+
   let swContent = fs.readFileSync(SW_TEMPLATE_PATH, 'utf-8');
   
-  const cdnAssets = [
-    'https://unpkg.com/pdfjs-dist@5.7.284/build/pdf.worker.min.mjs',
-    'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js',
-    'https://unpkg.com/qrcode-generator@1.4.4/qrcode.js',
-    'https://unpkg.com/jsqr@1.4.0/dist/jsQR.js'
-  ];
-  
-  const fullAssetsList = [...assetsToCache, ...cdnAssets];
-  const assetsArrayString = JSON.stringify(fullAssetsList, null, 2);
+  const assetsArrayString = JSON.stringify(assetsToCache, null, 2);
   const regex = /const ASSETS_TO_CACHE = \[\s*[\s\S]*?\];/;
   
   if (regex.test(swContent)) {
