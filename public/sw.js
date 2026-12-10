@@ -3,7 +3,7 @@
  * Local Vite dev (localhost:5173) is never intercepted — see shouldBypassFetch().
  */
 
-const CACHE_NAME = 'fileora-cache-v8';
+const CACHE_NAME = 'fileora-cache-v9';
 
 const ASSETS_TO_CACHE = [
   '/',
@@ -19,9 +19,6 @@ const ASSETS_TO_CACHE = [
   '/robots.txt',
   '/sitemap.xml',
   'https://unpkg.com/pdfjs-dist@5.7.284/build/pdf.worker.min.mjs',
-  'https://unpkg.com/@ffmpeg/ffmpeg@0.11.6/dist/ffmpeg.min.js',
-  'https://unpkg.com/@ffmpeg/core@0.11.0/dist/ffmpeg-core.js',
-  'https://unpkg.com/@ffmpeg/core@0.11.0/dist/ffmpeg-core.wasm',
   'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js',
   'https://unpkg.com/qrcode-generator@1.4.4/qrcode.js',
   'https://unpkg.com/jsqr@1.4.0/dist/jsQR.js',

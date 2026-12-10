@@ -1,7 +1,13 @@
 import { FFmpeg } from '@ffmpeg/ffmpeg'
-import coreURL from '@ffmpeg/core?url'
-import wasmURL from '@ffmpeg/core/wasm?url'
 import { saveToOPFS, getFromOPFS } from './opfsHelper'
+
+// Cloudflare Pages rejects individual assets over 25 MiB. The FFmpeg core
+// WASM is ~31 MiB, so load the pinned build from jsDelivr (CSP already allows
+// cdn.jsdelivr.net) instead of emitting it into dist/assets.
+const FFMPEG_CORE_VERSION = '0.12.10'
+const FFMPEG_CORE_BASE = `https://cdn.jsdelivr.net/npm/@ffmpeg/core@${FFMPEG_CORE_VERSION}/dist/esm`
+const coreURL = `${FFMPEG_CORE_BASE}/ffmpeg-core.js`
+const wasmURL = `${FFMPEG_CORE_BASE}/ffmpeg-core.wasm`
 
 let ffmpegInstance = null
 let isLoading = false
