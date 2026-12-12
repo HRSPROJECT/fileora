@@ -198,7 +198,7 @@ export default function RepeatVideo() {
               </div>
 
               <div style={{ background: 'var(--bg-secondary)', borderRadius: '8px', overflow: 'hidden', display: 'flex', justifyContent: 'center' }}>
-                <video src={resultUrl} controls style={{ width: '100%', maxHeight: '400px', display: 'block' }} />
+                <video src={resultUrl} controls playsInline style={{ width: '100%', maxHeight: '400px', display: 'block' }} />
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
@@ -243,7 +243,7 @@ export default function RepeatVideo() {
               </div>
 
               <div style={{ background: 'var(--bg-secondary)', borderRadius: '8px', overflow: 'hidden', display: 'flex', justifyContent: 'center' }}>
-                <video ref={videoRef} src={tempUrl} controls style={{ width: '100%', maxHeight: '300px', display: 'block' }} />
+                <video ref={videoRef} src={tempUrl} controls playsInline style={{ width: '100%', maxHeight: '300px', display: 'block' }} />
               </div>
 
               {/* Loop Repetitions configuration */}

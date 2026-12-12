@@ -513,6 +513,51 @@ export default function CompressPdf() {
   const activeResult = results[activeIndex] || null
   const compressedBlob = activeResult?.blob || null
   const compressedSize = activeResult?.size || 0
+  const [previewImage, setPreviewImage] = useState('')
+  const [previewError, setPreviewError] = useState('')
+
+  useEffect(() => {
+    let cancelled = false
+    if (!compressedBlob) {
+      setPreviewImage('')
+      setPreviewError('')
+      return undefined
+    }
+
+    ;(async () => {
+      try {
+        const data = new Uint8Array(await compressedBlob.arrayBuffer())
+        const pdf = await pdfjsLib.getDocument({ data, isEvalSupported: false }).promise
+        const page = await pdf.getPage(1)
+        const base = page.getViewport({ scale: 1 })
+        const scale = Math.min(2, 900 / Math.max(1, base.width))
+        const viewport = page.getViewport({ scale })
+        const canvas = document.createElement('canvas')
+        canvas.width = Math.max(1, Math.floor(viewport.width))
+        canvas.height = Math.max(1, Math.floor(viewport.height))
+        const context = canvas.getContext('2d', { alpha: false })
+        context.fillStyle = '#ffffff'
+        context.fillRect(0, 0, canvas.width, canvas.height)
+        await page.render({ canvasContext: context, viewport, background: '#ffffff' }).promise
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.82)
+        canvas.width = 0
+        canvas.height = 0
+        page.cleanup()
+        await pdf.destroy()
+        if (!cancelled) {
+          setPreviewImage(dataUrl)
+          setPreviewError('')
+        }
+      } catch {
+        if (!cancelled) {
+          setPreviewImage('')
+          setPreviewError('Preview unavailable on this browser. Download the PDF to view it.')
+        }
+      }
+    })()
+
+    return () => { cancelled = true }
+  }, [compressedBlob])
 
   const onHandoffFile = useCallback((next) => {
     if (!next || next.type !== 'application/pdf') return
@@ -567,6 +612,8 @@ export default function CompressPdf() {
     setError('')
     setProcessing(false)
     setProgress(null)
+    setPreviewImage('')
+    setPreviewError('')
   }, [])
 
   useEffect(() => {
@@ -769,11 +816,17 @@ export default function CompressPdf() {
                   <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>{activeResult.error}</span>
                 </div>
               ) : compressedBlob ? (
-                <iframe
-                  src={URL.createObjectURL(compressedBlob) + '#toolbar=0'}
-                  title="PDF Preview"
-                  style={{ width: '100%', height: '100%', flex: 1, border: 'none' }}
-                />
+                previewImage ? (
+                  <img
+                    src={previewImage}
+                    alt="Compressed PDF preview"
+                    style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', background: '#fff' }}
+                  />
+                ) : (
+                  <div className="tool-description-para-last" style={{ padding: '24px', textAlign: 'center' }}>
+                    {previewError || 'Preparing preview...'}
+                  </div>
+                )
               ) : (
                 <div className="tool-description-para-last">Preparation complete. Select preset to optimize.</div>
               )}

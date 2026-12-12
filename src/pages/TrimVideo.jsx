@@ -303,7 +303,7 @@ export default function TrimVideo() {
               </div>
 
               <div style={{ background: 'var(--bg-secondary)', borderRadius: '8px', overflow: 'hidden', display: 'flex', justifyContent: 'center' }}>
-                <video src={resultUrl} controls style={{ width: '100%', maxHeight: '400px', display: 'block' }} />
+                <video src={resultUrl} controls playsInline style={{ width: '100%', maxHeight: '400px', display: 'block' }} />
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
@@ -353,6 +353,7 @@ export default function TrimVideo() {
                   src={tempUrl}
                   onLoadedMetadata={handleVideoMetadataLoaded}
                   controls
+                  playsInline
                   style={{ width: '100%', maxHeight: '360px', display: 'block' }}
                 />
               </div>

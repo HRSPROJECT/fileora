@@ -4003,7 +4003,7 @@ select {
 }
 
 @media (max-width: 640px) {
-  .pdf-preview { min-height: 220px !important; max-height: 280px; }
+  .pdf-preview { min-height: 280px !important; max-height: 340px; }
 }
 
 /* ============================================================
