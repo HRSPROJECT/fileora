@@ -38,6 +38,7 @@ const Share = React.lazy(() => import('./pages/Share'))
 
 
 // Lazily load high-performance video utilities
+const VideoConverter = React.lazy(() => import('./pages/VideoConverter'))
 const MovToMp4 = React.lazy(() => import('./pages/MovToMp4'))
 const CompressVideo = React.lazy(() => import('./pages/CompressVideo'))
 const Mp4ToMp3 = React.lazy(() => import('./pages/Mp4ToMp3'))
@@ -125,6 +126,7 @@ export default function App() {
               <Route path="/share" element={<Share />} />
               
               {/* Dynamic Offline Video Processing Routes */}
+              <Route path="/video-converter" element={<VideoConverter />} />
               <Route path="/mov-to-mp4" element={<MovToMp4 />} />
               <Route path="/compress-video" element={<CompressVideo />} />
               <Route path="/mp4-to-mp3" element={<Mp4ToMp3 />} />

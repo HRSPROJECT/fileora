@@ -198,13 +198,13 @@ export const tools = [
     formats: 'Webcam · JPG · PNG → PDF',
   },
   {
-    href: '/mov-to-mp4',
+    href: '/video-converter',
     category: 'video',
     icon: <Video size={22} />,
-    title: 'MOV to MP4',
-    description: 'Convert QuickTime MOV to universal MP4.',
+    title: 'Video Converter',
+    description: 'Convert any video format to MP4, MOV, MKV or WebM in one tool.',
     badge: 'New',
-    formats: 'MOV → MP4',
+    formats: 'MOV · MP4 · MKV · WebM · AVI ⇄ any',
   },
   {
     href: '/compress-video',

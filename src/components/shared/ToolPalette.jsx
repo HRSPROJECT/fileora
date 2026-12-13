@@ -4,6 +4,7 @@ import { CornerDownLeft, Search, X } from 'lucide-react'
 import { tools } from '../../data/tools'
 import { getRecentTools } from '../../utils/recentTools'
 import { OPEN_PALETTE_EVENT } from '../../utils/palette'
+import { videoIntentHref } from '../../utils/videoFormats'
 
 const CATEGORIES = [
   { id: 'all', label: 'All' },
@@ -43,6 +44,10 @@ export default function ToolPalette() {
   const navigate = useNavigate()
 
   const results = useMemo(() => {
+    if (videoIntentHref(query) && (category === 'all' || category === 'video')) {
+      const converter = tools.find((tool) => tool.href === '/video-converter')
+      return converter ? [converter] : []
+    }
     const filtered = tools
       .filter((tool) => category === 'all' || tool.category === category)
       .map((tool) => ({ tool, points: score(tool, query) }))
@@ -110,7 +115,8 @@ export default function ToolPalette() {
   const choose = (tool) => {
     if (!tool) return
     setOpen(false)
-    navigate(tool.href)
+    const target = tool.href === '/video-converter' ? (videoIntentHref(query) || tool.href) : tool.href
+    navigate(target)
   }
 
   const onKeyDown = (event) => {

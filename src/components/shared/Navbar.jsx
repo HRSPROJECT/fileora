@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom'
 import { Menu, X, Sun, Moon, Search } from 'lucide-react'
 import { useTheme } from '../../context/ThemeContext'
 import { WorkflowBackBar } from './ContinueWithPanel'
+import { VIDEO_CONVERTER_LINKS } from '../../utils/videoFormats'
 import { openToolPalette } from '../../utils/palette'
 
 function Logo() {
@@ -66,7 +67,8 @@ export default function Navbar() {
   ]
 
   const videoTools = [
-    { name: 'MOV to MP4', to: '/mov-to-mp4' },
+    { name: 'Video Converter', to: '/video-converter' },
+    ...VIDEO_CONVERTER_LINKS.map(([name, to]) => ({ name, to })),
     { name: 'Video Compressor', to: '/compress-video' },
     { name: 'MP4 to MP3', to: '/mp4-to-mp3' },
     { name: 'Trim Video', to: '/trim-video' },
@@ -133,14 +135,9 @@ export default function Navbar() {
                 <div>
                   <div className="dropdown-category-title">VIDEO TOOLS</div>
                   {videoTools.map(t => (
-                    <NavLink 
-                      key={t.to} 
-                      to={t.to} 
-                      onClick={close}
-                      className={({ isActive }) => `nav-dropdown-item${isActive ? ' active' : ''}`}
-                    >
+                    <Link key={t.to} to={t.to} onClick={close} className="nav-dropdown-item">
                       {t.name}
-                    </NavLink>
+                    </Link>
                   ))}
                 </div>
               </div>
@@ -250,7 +247,7 @@ export default function Navbar() {
           <div className="mobile-tools-group">
             <span className="mobile-category-title">VIDEO TOOLS</span>
             {videoTools.map(t => (
-              <NavLink key={t.to} to={t.to} onClick={close} className="mobile-nav-link">{t.name}</NavLink>
+              <Link key={t.to} to={t.to} onClick={close} className="mobile-nav-link">{t.name}</Link>
             ))}
           </div>
 

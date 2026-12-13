@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { Search, CornerDownLeft, Sparkles } from 'lucide-react'
 import { tools } from '../../../data/tools'
 import { recordToolUse } from '../../../utils/recentTools'
+import { videoIntentHref } from '../../../utils/videoFormats'
 
 const QUICK = ['/compress-pdf', '/merge-pdf', '/image-to-pdf', '/compress']
 
@@ -89,6 +90,10 @@ export default function FindToolCard() {
   const results = useMemo(() => {
     const q = query.trim().toLowerCase()
     if (!q) return []
+    if (videoIntentHref(q)) {
+      const converter = tools.find((tool) => tool.href === '/video-converter')
+      return converter ? [converter] : []
+    }
     return tools
       .map((t) => ({ tool: t, s: score(t, q) }))
       .filter((r) => r.s > 0)
@@ -97,9 +102,10 @@ export default function FindToolCard() {
       .map((r) => r.tool)
   }, [query])
 
-  const go = (href) => {
-    recordToolUse(href)
-    navigate(href)
+  const go = (href, searchQuery = query) => {
+    const target = href === '/video-converter' ? (videoIntentHref(searchQuery) || href) : href
+    recordToolUse(target)
+    navigate(target)
   }
 
   const onKeyDown = (e) => {
@@ -113,7 +119,7 @@ export default function FindToolCard() {
     } else if (e.key === 'Enter') {
       if (results[active]) {
         e.preventDefault()
-        go(results[active].href)
+        go(results[active].href, query)
       }
     } else if (e.key === 'Escape') {
       setOpen(false)
@@ -171,7 +177,7 @@ export default function FindToolCard() {
                 onMouseDown={(e) => {
                   e.preventDefault()
                   clearTimeout(blurTimer.current)
-                  go(tool.href)
+                  go(tool.href, query)
                 }}
                 onMouseEnter={() => setActive(i)}
               >

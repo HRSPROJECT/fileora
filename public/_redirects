@@ -31,6 +31,7 @@ https://www.fileora.tech/* https://fileora.tech/:splat 301
 /pdf-to-word/ /pdf-to-word 301
 /word-to-pdf/ /word-to-pdf 301
 /scanner/ /scanner 301
+/video-converter/ /video-converter 301
 /mov-to-mp4/ /mov-to-mp4 301
 /compress-video/ /compress-video 301
 /mp4-to-mp3/ /mp4-to-mp3 301

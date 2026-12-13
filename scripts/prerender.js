@@ -41,6 +41,7 @@ const routeFileMap = {
   '/word-to-pdf': 'WordToPdf.jsx',
   '/scanner': 'Scanner.jsx',
   '/share': 'Share.jsx',
+  '/video-converter': 'VideoConverter.jsx',
   '/mov-to-mp4': 'MovToMp4.jsx',
   '/compress-video': 'CompressVideo.jsx',
   '/mp4-to-mp3': 'Mp4ToMp3.jsx',

@@ -98,6 +98,9 @@
 /share
   Link: <https://fileora.tech/share>; rel="canonical"
 
+/video-converter
+  Link: <https://fileora.tech/video-converter>; rel="canonical"
+
 /mov-to-mp4
   Link: <https://fileora.tech/mov-to-mp4>; rel="canonical"
 

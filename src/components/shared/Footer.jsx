@@ -1,4 +1,5 @@
 import { Link, useLocation } from 'react-router-dom'
+import { VIDEO_CONVERTER_LINKS } from '../../utils/videoFormats'
 
 export default function Footer() {
   const location = useLocation()
@@ -56,7 +57,8 @@ export default function Footer() {
   ]
 
   const videoLinks = [
-    ['MOV to MP4', '/mov-to-mp4'],
+    ['Video Converter', '/video-converter'],
+    ...VIDEO_CONVERTER_LINKS,
     ['Video Compressor', '/compress-video'],
     ['MP4 to MP3', '/mp4-to-mp3'],
     ['Trim Video', '/trim-video'],
