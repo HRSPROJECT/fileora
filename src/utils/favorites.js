@@ -10,7 +10,7 @@ export function getFavorites() {
     if (!raw) return []
     const parsed = JSON.parse(raw)
     if (!Array.isArray(parsed)) return []
-    return parsed.filter((href) => typeof href === 'string' && TOOL_HREFS.has(href))
+    return parsed.filter((href) => typeof href === 'string' && (TOOL_HREFS.has(href) || href.startsWith('/tools/')))
   } catch {
     return []
   }
@@ -21,7 +21,7 @@ export function isFavorite(href) {
 }
 
 export function toggleFavorite(href) {
-  if (!href || !TOOL_HREFS.has(href)) return getFavorites()
+  if (!href || (!TOOL_HREFS.has(href) && !href.startsWith('/tools/'))) return getFavorites()
   try {
     const current = getFavorites()
     const next = current.includes(href)

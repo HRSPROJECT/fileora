@@ -1,12 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Star } from 'lucide-react'
-import { tools } from '../../../data/tools'
+import { byHref } from '../../../utils/toolCatalog.jsx'
 import { getFavorites, toggleFavorite, FAVORITES_EVENT } from '../../../utils/favorites'
 import { recordToolUse } from '../../../utils/recentTools'
 import ToolRow from './ToolRow'
-
-const byHref = new Map(tools.map((t) => [t.href, t]))
 
 export default function FavoritesPanel() {
   const navigate = useNavigate()
