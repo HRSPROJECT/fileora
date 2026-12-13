@@ -41,6 +41,8 @@ export interface ToolDefinition {
   acceptedMimes: string[]
   magicBytes?: MagicSignature[]
   relatedSlugs?: string[]
+  inputMode?: 'file' | 'text' | 'file-or-text'
+  sampleInput?: string
   seo: ToolSEO
   /** Existing React route while a tool is being migrated into the registry. */
   legacyHref?: string

@@ -71,6 +71,8 @@ export default function DynamicToolRunner({ tool, initialFiles = [] }: RunnerPro
   const [running, setRunning] = useState(false)
   const [error, setError] = useState('')
   const [progress, setProgress] = useState(0)
+  const [textInput, setTextInput] = useState(tool.sampleInput || '')
+  const [textOutput, setTextOutput] = useState('')
   const related = useMemo(() => relatedTools(tool), [tool])
 
   useEffect(() => setValues(initialValues(tool)), [tool])
@@ -89,10 +91,16 @@ export default function DynamicToolRunner({ tool, initialFiles = [] }: RunnerPro
   const reset = () => { setFiles([]); setOutputs([]); setError(''); setProgress(0) }
 
   const run = async () => {
-    if (!files.length || running) return
-    setRunning(true); setError(''); setOutputs([]); setProgress(0)
+    if (running) return
+    if (tool.engine !== 'pure-ts' && !files.length) return
+    setRunning(true); setError(''); setOutputs([]); setTextOutput(''); setProgress(0)
     try {
-      if (tool.engine === 'media-worker') {
+      if (tool.engine === 'pure-ts') {
+        const { runPureTsTool } = await import('../engines/pureTsEngine')
+        const result = await runPureTsTool(tool, values, textInput)
+        setTextOutput(result)
+        pipelineStore.set({ sourceToolId: tool.id, blobs: [new Blob([result], { type: 'text/plain' })], names: [`${tool.slug}.txt`], mimeType: 'text/plain' })
+      } else if (tool.engine === 'media-worker') {
         const next: Output[] = []
         for (let index = 0; index < files.length; index += 1) {
           const file = files[index]
@@ -134,7 +142,14 @@ export default function DynamicToolRunner({ tool, initialFiles = [] }: RunnerPro
   return (
     <div className="registry-runner">
       <div className="card registry-drop">
-        <DropZone accept={tool.acceptedMimes.join(',')} multiple helpText={tool.shortDesc} onFiles={addFiles} previewFile={undefined} error={undefined} />
+        {tool.engine === 'pure-ts' ? (
+          <label className="registry-control">
+            <span>{tool.inputMode === 'text' ? 'Input value' : 'Text or code input'}</span>
+            <textarea value={textInput} onChange={(event) => setTextInput(event.target.value)} rows={8} placeholder={tool.sampleInput || 'Paste text or enter a value...'} />
+          </label>
+        ) : (
+          <DropZone accept={tool.acceptedMimes.join(',')} multiple helpText={tool.shortDesc} onFiles={addFiles} previewFile={undefined} error={undefined} />
+        )}
         {files.length > 0 && (
           <div className="registry-files">
             {files.map((file, index) => (
@@ -146,7 +161,7 @@ export default function DynamicToolRunner({ tool, initialFiles = [] }: RunnerPro
         )}
       </div>
 
-      {files.length > 0 && (
+      {(files.length > 0 || tool.engine === 'pure-ts') && (
         <div className="card registry-config">
           {(tool.controlsSchema || []).map((control) => (
             <Control key={control.id} control={control} value={values[control.id]} onChange={(value) => setValues((current) => ({ ...current, [control.id]: value }))} />
@@ -159,6 +174,17 @@ export default function DynamicToolRunner({ tool, initialFiles = [] }: RunnerPro
           </div>
           {running && <div className="registry-progress"><div style={{ width: `${progress}%` }} /></div>}
           {error && <p className="error-message">{error}</p>}
+        </div>
+      )}
+
+      {textOutput && (
+        <div className="card registry-output">
+          <div className="registry-output-head"><Shield size={15} /> Result</div>
+          <textarea readOnly value={textOutput} rows={8} />
+          <div className="registry-actions">
+            <button type="button" className="btn btn-secondary" onClick={() => navigator.clipboard?.writeText(textOutput)}>Copy Output</button>
+            <a className="btn btn-secondary" href={URL.createObjectURL(new Blob([textOutput], { type: 'text/plain' }))} download={`${tool.slug}.txt`}><Download size={15} /> Download</a>
+          </div>
         </div>
       )}
 

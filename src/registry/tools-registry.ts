@@ -4,8 +4,9 @@ import { pdfTools } from './categories/pdf'
 import { imageTools } from './categories/image'
 import { legacyTools } from './categories/legacy'
 import { extraTools } from './categories/extra'
+import { utilityTools } from './categories/utilities'
 
-export const toolsRegistry: ToolDefinition[] = [...pdfTools, ...imageTools, ...videoTools, ...legacyTools, ...extraTools]
+export const toolsRegistry: ToolDefinition[] = [...pdfTools, ...imageTools, ...videoTools, ...legacyTools, ...extraTools, ...utilityTools]
 
 const bySlug = new Map(toolsRegistry.map((tool) => [tool.slug, tool]))
 const byId = new Map(toolsRegistry.map((tool) => [tool.id, tool]))

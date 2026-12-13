@@ -7337,3 +7337,5 @@ html.dark .theme-icon-sun { display: none; }
 .registry-output-head { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--success); }
 .registry-related { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border-color); }
 .registry-related > div { display: flex; gap: 8px; flex-wrap: wrap; }
+.registry-control textarea { width: 100%; min-height: 160px; padding: 12px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-primary); color: var(--text-primary); font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; resize: vertical; }
+.registry-output textarea { width: 100%; min-height: 150px; padding: 12px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-primary); color: var(--text-primary); font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
