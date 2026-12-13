@@ -1,6 +1,5 @@
 import { Archive, FileText, Image as ImageIcon, Video, Wrench } from 'lucide-react'
 import { tools } from '../data/tools'
-import { toolsRegistry } from '../registry/tools-registry'
 
 const iconFor = (category) => {
   if (category === 'image') return <ImageIcon size={22} />
@@ -10,14 +9,12 @@ const iconFor = (category) => {
   return <Wrench size={22} />
 }
 
-const registryTools = toolsRegistry.map((tool) => ({
-  href: tool.legacyHref || `/tools/${tool.slug}`,
-  category: tool.category,
-  icon: iconFor(tool.category),
-  title: tool.title,
-  description: tool.shortDesc,
-  formats: Object.values(tool.seo.specs || {}).join(' · '),
-}))
+const registryTools = [
+  { href: '/tools/create-zip', category: 'archive', icon: iconFor('archive'), title: 'Create ZIP', description: 'Bundle files into a ZIP.', formats: 'any' },
+  { href: '/tools/extract-zip', category: 'archive', icon: iconFor('archive'), title: 'Extract ZIP', description: 'Extract a ZIP archive.', formats: 'application/zip' },
+  { href: '/tools/image-compressor', category: 'image', icon: iconFor('image'), title: 'Image Compressor', description: 'Compress images in a worker.', formats: 'image/' },
+  { href: '/video-converter', category: 'video', icon: iconFor('video'), title: 'Video Converter', description: 'Convert any video format.', formats: 'video/' },
+]
 
 export const allViewTools = [...tools, ...registryTools].filter(
   (tool, index, list) => list.findIndex((item) => item.href === tool.href) === index,

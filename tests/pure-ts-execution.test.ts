@@ -14,3 +14,23 @@ describe('pure-ts execution', () => {
     }
   })
 })
+
+import { getToolBySlug } from '../src/registry/tools-registry'
+
+describe('representative pure-ts behavior', () => {
+  const run = async (slug: string) => {
+    const tool = getToolBySlug(slug)
+    if (!tool) throw new Error(`missing ${slug}`)
+    return runPureTsTool(tool, {}, tool.sampleInput || '1')
+  }
+  it('hardens the high-intent families', async () => {
+    expect(await run('qr-code-generator')).toMatch(/^<svg/)
+    expect(await run('hmac-sha256')).toMatch(/^[a-f0-9]{64}$/)
+    expect(await run('ulid-generator')).toHaveLength(26)
+    expect((await run('nanoid-generator')).length).toBeGreaterThan(10)
+    expect(await run('sql-formatter')).toMatch(/SELECT/)
+    expect(await run('yaml-to-json')).toContain('{')
+    expect(await run('xml-to-json')).toContain('{')
+    expect(await run('wcag-contrast-checker')).toContain('Contrast ratio')
+  })
+})

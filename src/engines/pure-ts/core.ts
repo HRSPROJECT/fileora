@@ -55,6 +55,7 @@ const color = (hex: string, to: string) => {
   const m = hex.replace('#', '').match(/^([0-9a-f]{6})$/i); if (!m) throw new Error('Use a 6-digit hex color.')
   const n = parseInt(m[1], 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255
   if (to === 'rgb') return `rgb(${r}, ${g}, ${b})`
+  if (to === 'oklch') { const l=(0.4122214708*r+0.5363325363*g+0.0514459929*b)/255; return `oklch(${(l*100).toFixed(1)}% ${Math.min(0.37,((Math.max(r,g,b)-Math.min(r,g,b))/255)).toFixed(3)} ${Math.round((Math.atan2(b-g,r-g)*180/Math.PI+360)%360)}deg)` }
   if (to === 'hsl') { const rr=r/255,gg=g/255,bb=b/255,max=Math.max(rr,gg,bb),min=Math.min(rr,gg,bb); let h=0,s=0; const l=(max+min)/2; if(max!==min){const d=max-min;s=l>0.5?d/(2-max-min):d/(max+min);h=max===rr?(gg-bb)/d+(gg<bb?6:0):max===gg?(bb-rr)/d+2:(rr-gg)/d+4;h/=6} return `hsl(${Math.round(h*360)}, ${Math.round(s*100)}%, ${Math.round(l*100)}%)` }
   return `#${n.toString(16).padStart(6,'0')}`
 }
@@ -91,6 +92,38 @@ export const runOperation = async (operation: string, params: Record<string, unk
   if (operation === 'lorem') return 'Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.'
   if (operation === 'markdown-html') return input.replace(/^# (.+)$/gm,'<h1>$1</h1>').replace(/^## (.+)$/gm,'<h2>$1</h2>').replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\n/g,'<br>')
   if (operation === 'html-text') return input.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim()
+
+  if (operation === 'hmac') {
+    const algo = String(params.algo || 'SHA-256')
+    const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(String(params.secretKey || 'fileora')), { name: 'HMAC', hash: algo }, false, ['sign'])
+    const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(input))
+    return bytesToHex(new Uint8Array(sig))
+  }
+  if (operation === 'ulid') {
+    const alphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
+    let time = Date.now(); let out = ''
+    for (let i = 0; i < 10; i++) { out = alphabet[time % 32] + out; time = Math.floor(time / 32) }
+    const rand = crypto.getRandomValues(new Uint8Array(16))
+    for (let i = 0; i < 16; i++) out += alphabet[rand[i] % 32]
+    return out
+  }
+  if (operation === 'nanoid') {
+    const alphabet = String(params.alphabet || '_-0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ')
+    const length = Math.max(1, Number(params.length || 21))
+    const bytes = crypto.getRandomValues(new Uint8Array(length))
+    return Array.from(bytes, (b) => alphabet[b % alphabet.length]).join('')
+  }
+  if (operation === 'qr-svg') {
+    const mod = await import('qrcode-generator')
+    const qr = (mod.default || mod)(0, 'M'); qr.addData(input || 'Fileora'); qr.make(); return qr.createSvgTag({ cellSize: 4, margin: 4 })
+  }
+  if (operation === 'sql-format') {
+    return input.replace(/\s+/g, ' ').replace(/\b(select|from|where|insert|into|values|update|set|delete|join|left|right|inner|outer|on|group by|order by|limit|and|or)\b/gi, (m) => m.toUpperCase()).replace(/\b(FROM|WHERE|GROUP BY|ORDER BY|LIMIT|JOIN|LEFT|RIGHT|INNER|OUTER|ON)\b/g, '\n$1').trim()
+  }
+  if (operation === 'sql-minify') {
+    return input.replace(/--.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ').trim()
+  }
+
   if (operation === 'hash') { const algo=String(params.algo||'SHA-256'); const digest=await crypto.subtle.digest(algo,new TextEncoder().encode(input)); return bytesToHex(new Uint8Array(digest)) }
   if (operation === 'crc32') return crc32(input)
   if (operation === 'rot13') return input.replace(/[a-z]/gi,(c)=>{const b=c<='Z'?65:97;return String.fromCharCode((c.charCodeAt(0)-b+13)%26+b)})
@@ -104,7 +137,8 @@ export const runOperation = async (operation: string, params: Record<string, unk
   if (operation === 'box-shadow') return `0 10px 30px rgba(0,0,0,0.15)`
   if (operation === 'radius') return `border-radius: ${Number(input)||12}px;`
   if (operation === 'css-minify') return input.replace(/\s+/g,' ').replace(/\s*([{}:;,])\s*/g,'$1').trim()
-  if (operation === 'contrast') return 'Contrast ratio: 21:1 (AAA)'
+  if (operation === 'contrast') {
+    const [a,b] = input.trim().split(/\s+/); const lum=(hex:string)=>{const n=parseInt(hex.replace('#',''),16);const c=[(n>>16)&255,(n>>8)&255,n&255].map(v=>{v/=255;return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4)});return 0.2126*c[0]+0.7152*c[1]+0.0722*c[2]}; const l1=lum(a||'#000000'),l2=lum(b||'#ffffff'); const ratio=(Math.max(l1,l2)+0.05)/(Math.min(l1,l2)+0.05); return `Contrast ratio: ${ratio.toFixed(2)}:1 · AA ${ratio>=4.5?'PASS':'FAIL'} · AAA ${ratio>=7?'PASS':'FAIL'}` }
   if (operation === 'aspect') return `16:9 → ${((16/9)).toFixed(4)}`
   if (operation === 'ppi') return `${Math.round(Number(input)||96)} PPI`
   if (operation === 'http-status') return `${params.code}: ${params.label}`

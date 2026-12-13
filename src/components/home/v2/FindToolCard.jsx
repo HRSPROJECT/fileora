@@ -4,16 +4,14 @@ import { Search, CornerDownLeft, Sparkles } from 'lucide-react'
 import { tools } from '../../../data/tools'
 import { recordToolUse } from '../../../utils/recentTools'
 import { videoIntentHref } from '../../../utils/videoFormats'
-import { toolsRegistry } from '../../../registry/tools-registry'
 
-const registrySearchTools = toolsRegistry.map((tool) => ({
+const compact = (tool) => ({
   href: tool.legacyHref || `/tools/${tool.slug}`,
   category: tool.category,
   title: tool.title,
   description: tool.shortDesc,
-  formats: Object.values(tool.seo.specs || {}).join(' '),
-}))
-const allTools = [...tools, ...registrySearchTools].filter((tool, index, list) => list.findIndex((item) => item.href === tool.href) === index)
+  formats: Array.isArray(tool.acceptedMimes) ? tool.acceptedMimes.join(' ') : '',
+})
 
 const QUICK = ['/compress-pdf', '/merge-pdf', '/image-to-pdf', '/compress']
 
@@ -85,6 +83,17 @@ export default function FindToolCard() {
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
+  const [registrySearchTools, setRegistrySearchTools] = useState([])
+
+  useEffect(() => {
+    let cancelled = false
+    import('../../../registry/search-index.json').then(({ default: index }) => {
+      if (!cancelled) setRegistrySearchTools(index.map(compact))
+    }).catch(() => {})
+    return () => { cancelled = true }
+  }, [])
+
+  const allTools = [...tools, ...registrySearchTools].filter((tool, index, list) => list.findIndex((item) => item.href === tool.href) === index)
   useEffect(() => {
     const onKey = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {

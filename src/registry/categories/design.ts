@@ -22,5 +22,8 @@ export const designTools: ToolDefinition[] = [
   t('gradient-3','Gradient Generator 3','css-gradient','#030303'), t('shadow-1','Box Shadow 1','box-shadow',''),
   t('shadow-2','Box Shadow 2','box-shadow',''), t('radius-1','Border Radius 1','radius','4'), t('radius-2','Border Radius 2','radius','16'),
   t('css-min-1','CSS Minify 1','css-minify','a { color: blue; }'), t('css-min-2','CSS Minify 2','css-minify','b { margin: 0; }'),
-  t('aspect-1','Aspect Ratio 1','aspect','1:1'), t('ppi-1','PPI Calculator 1','ppi','96'), t('contrast-1','Contrast Checker 1','contrast','#000'),
+  t('aspect-1','Aspect Ratio 1','aspect','1:1'), t('ppi-1','PPI Calculator 1','ppi','96'), t('contrast-1','Contrast Checker 1','contrast','#000000 #ffffff'),
+  t('qr-code-generator','QR Code SVG Generator','qr-svg','https://fileora.tech'),
+  t('wcag-contrast-checker','WCAG Contrast Ratio Checker','contrast','#000000 #ffffff'),
+  t('hex-to-oklch','HEX to OKLCH','color','#ff0000',{to:'oklch'}),
 ]

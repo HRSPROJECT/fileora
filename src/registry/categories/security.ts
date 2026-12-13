@@ -20,4 +20,8 @@ export const securityTools: ToolDefinition[] = [
   t('caesar-7','Caesar +7','caesar','abc',{shift:7}), t('caesar-10','Caesar +10','caesar','abc',{shift:10}),
   t('caesar-15','Caesar +15','caesar','abc',{shift:15}), t('caesar-20','Caesar +20','caesar','abc',{shift:20}),
   t('sha1-hash-pro','SHA-1 Hash Pro','hash','abc',{algo:'SHA-1'}), t('sha384-hash-pro','SHA-384 Hash Pro','hash','abc',{algo:'SHA-384'}),
+  t('hmac-sha256','HMAC SHA-256','hmac','hello',{algo:'SHA-256',secretKey:'fileora'}),
+  t('hmac-sha512','HMAC SHA-512','hmac','hello',{algo:'SHA-512',secretKey:'fileora'}),
+  t('ulid-generator','ULID Generator','ulid',''),
+  t('nanoid-generator','NanoID Generator','nanoid','',{length:21}),
 ]
