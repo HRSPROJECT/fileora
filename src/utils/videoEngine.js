@@ -8,9 +8,70 @@ const FFMPEG_CORE_VERSION = '0.12.10'
 const FFMPEG_CORE_BASE = `https://cdn.jsdelivr.net/npm/@ffmpeg/core@${FFMPEG_CORE_VERSION}/dist/esm`
 const coreURL = `${FFMPEG_CORE_BASE}/ffmpeg-core.js`
 const wasmURL = `${FFMPEG_CORE_BASE}/ffmpeg-core.wasm`
+const ENGINE_CACHE = `fileora-ffmpeg-engine-${FFMPEG_CORE_VERSION}`
+const CORE_JS_BYTES = 111804
+const CORE_WASM_BYTES = 32232419
 
 let ffmpegInstance = null
 let isLoading = false
+
+const formatMb = (bytes) => `${(bytes / 1024 / 1024).toFixed(1)} MB`
+
+const fetchBlobWithProgress = async (url, { label, start, end, type, expectedBytes, onProgress }) => {
+  let cache = null
+  if (typeof caches !== 'undefined') {
+    try {
+      cache = await caches.open(ENGINE_CACHE)
+      const cached = await cache.match(url)
+      if (cached) {
+        const buffer = new Uint8Array(await cached.arrayBuffer())
+        onProgress({ message: `Loaded cached ${label}`, progress: end })
+        return new Blob([buffer], { type })
+      }
+    } catch {
+      cache = null
+    }
+  }
+
+  const response = await fetch(url, { mode: 'cors', cache: 'force-cache' })
+  if (!response.ok) throw new Error(`Engine download failed (${response.status})`)
+
+  // Keep a persistent copy for the next visit. The response is cloned before
+  // its stream is consumed.
+  if (cache) cache.put(url, response.clone()).catch(() => {})
+
+  const total = expectedBytes || Number(response.headers.get('content-length')) || 0
+  if (!response.body) {
+    const buffer = new Uint8Array(await response.arrayBuffer())
+    onProgress({ message: `Downloading ${label}... ${formatMb(buffer.byteLength)}`, progress: end })
+    return new Blob([buffer], { type })
+  }
+
+  const reader = response.body.getReader()
+  const chunks = []
+  let received = 0
+
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) break
+    if (value) {
+      chunks.push(value)
+      received += value.length
+      const ratio = total ? Math.min(received / total, 1) : 0
+      const percent = Math.round(start + ratio * (end - start))
+      const sizeText = total
+        ? `${formatMb(received)} / ${formatMb(total)}`
+        : formatMb(received)
+      onProgress({
+        message: `Downloading ${label}... ${sizeText} (${percent}%)`,
+        progress: percent,
+      })
+    }
+  }
+
+  onProgress({ message: `Downloaded ${label} (${formatMb(received)})`, progress: end })
+  return new Blob(chunks, { type })
+}
 
 /**
  * Dynamically loads the current FFmpeg WASM engine from a pinned CDN build.
@@ -28,7 +89,7 @@ export const loadFFmpegEngine = async (onProgress = () => {}) => {
   }
 
   isLoading = true
-  onProgress({ message: 'Downloading High-Speed Processing Engine (WASM)...' })
+  onProgress({ message: 'Preparing high-speed video engine...', progress: 0 })
 
   try {
     const ffmpeg = new FFmpeg()
@@ -39,14 +100,47 @@ export const loadFFmpegEngine = async (onProgress = () => {}) => {
       })
     })
 
-    await ffmpeg.load({ coreURL, wasmURL })
+    // Fetch explicitly so mobile users see real byte progress instead of a
+    // silent 31 MB download. The blob URLs keep the core local to this page.
+    const coreBlob = await fetchBlobWithProgress(coreURL, {
+      label: 'engine core',
+      start: 0,
+      end: 8,
+      type: 'text/javascript',
+      expectedBytes: CORE_JS_BYTES,
+      onProgress,
+    })
+    const wasmBlob = await fetchBlobWithProgress(wasmURL, {
+      label: 'WASM engine',
+      start: 8,
+      end: 92,
+      type: 'application/wasm',
+      expectedBytes: CORE_WASM_BYTES,
+      onProgress,
+    })
+
+    const coreBlobUrl = URL.createObjectURL(coreBlob)
+    const wasmBlobUrl = URL.createObjectURL(wasmBlob)
+    try {
+      onProgress({ message: 'Starting WASM engine...', progress: 94 })
+      await ffmpeg.load({ coreURL: coreBlobUrl, wasmURL: wasmBlobUrl })
+    } finally {
+      URL.revokeObjectURL(coreBlobUrl)
+      URL.revokeObjectURL(wasmBlobUrl)
+    }
+
+    onProgress({ message: 'Video engine ready.', progress: 100 })
     ffmpegInstance = ffmpeg
     isLoading = false
     return ffmpegInstance
   } catch (error) {
     isLoading = false
     console.error('Failed to load FFmpeg WASM:', error)
-    throw new Error('Could not load the client-side video processing engine. Please check your connection and try again.')
+    throw new Error(
+      error?.message?.startsWith('Engine download failed')
+        ? 'Could not download the video engine. Check your connection and try again.'
+        : 'Could not load the client-side video processing engine. Please check your connection and try again.'
+    )
   }
 }
 
