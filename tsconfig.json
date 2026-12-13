@@ -1,0 +1,19 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "allowJs": true
+  },
+  "include": [
+    "src/registry/**/*.ts",
+    "src/store/**/*.ts",
+    "src/utils/magic-bytes.ts",
+    "src/utils/batch-zip.ts"
+  ]
+}

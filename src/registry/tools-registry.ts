@@ -1,0 +1,16 @@
+import type { ToolCategory, ToolDefinition } from './types'
+import { videoTools } from './categories/video'
+
+export const toolsRegistry: ToolDefinition[] = [...videoTools]
+
+const bySlug = new Map(toolsRegistry.map((tool) => [tool.slug, tool]))
+const byId = new Map(toolsRegistry.map((tool) => [tool.id, tool]))
+
+export const getToolBySlug = (slug: string) => bySlug.get(slug)
+export const getToolById = (id: string) => byId.get(id)
+
+export const toolsByCategory = (category: ToolCategory) =>
+  toolsRegistry.filter((tool) => tool.category === category)
+
+export const relatedTools = (tool: ToolDefinition) =>
+  (tool.relatedSlugs || []).map(getToolBySlug).filter((item): item is ToolDefinition => Boolean(item))

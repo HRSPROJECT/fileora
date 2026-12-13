@@ -9,7 +9,8 @@
     "postbuild": "node scripts/prerender.js",
     "lint": "eslint .",
     "preview": "vite preview",
-    "icons": "node scripts/generate-pwa-icons.mjs"
+    "icons": "node scripts/generate-pwa-icons.mjs",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@ffmpeg/core": "^0.12.10",
@@ -19,6 +20,7 @@
     "browser-image-compression": "^2.0.2",
     "docx": "^9.6.1",
     "docx-preview": "^0.3.7",
+    "fflate": "^0.8.3",
     "heic2any": "^0.0.4",
     "html2canvas": "^1.4.1",
     "jspdf": "^4.2.1",
@@ -50,6 +52,7 @@
     "express": "^5.2.1",
     "globals": "^17.4.0",
     "puppeteer": "^25.0.4",
+    "typescript": "^5.9.3",
     "vite": "^8.0.4"
   }
 }
