@@ -4,6 +4,16 @@ import { Search, CornerDownLeft, Sparkles } from 'lucide-react'
 import { tools } from '../../../data/tools'
 import { recordToolUse } from '../../../utils/recentTools'
 import { videoIntentHref } from '../../../utils/videoFormats'
+import { toolsRegistry } from '../../../registry/tools-registry'
+
+const registrySearchTools = toolsRegistry.map((tool) => ({
+  href: tool.legacyHref || `/tools/${tool.slug}`,
+  category: tool.category,
+  title: tool.title,
+  description: tool.shortDesc,
+  formats: Object.values(tool.seo.specs || {}).join(' '),
+}))
+const allTools = [...tools, ...registrySearchTools].filter((tool, index, list) => list.findIndex((item) => item.href === tool.href) === index)
 
 const QUICK = ['/compress-pdf', '/merge-pdf', '/image-to-pdf', '/compress']
 
@@ -91,10 +101,10 @@ export default function FindToolCard() {
     const q = query.trim().toLowerCase()
     if (!q) return []
     if (videoIntentHref(q)) {
-      const converter = tools.find((tool) => tool.href === '/video-converter')
+      const converter = allTools.find((tool) => tool.href === '/video-converter')
       return converter ? [converter] : []
     }
-    return tools
+    return allTools
       .map((t) => ({ tool: t, s: score(t, q) }))
       .filter((r) => r.s > 0)
       .sort((a, b) => b.s - a.s || a.tool.title.localeCompare(b.tool.title))
@@ -135,7 +145,7 @@ export default function FindToolCard() {
 
       <h1 id="fx-search-title" className="fx-panel-title">What do you need to do?</h1>
       <p className="fx-panel-sub">
-        Search by tool, file type or plain words. {tools.length} tools are ready in this tab.
+        Search by tool, file type or plain words. {allTools.length} tools are ready in this tab.
       </p>
 
       <div className="hv-search">
@@ -210,7 +220,7 @@ export default function FindToolCard() {
       </div>
 
       <div className="fx-panel-foot">
-        <span>{tools.length} tools</span>
+        <span>{allTools.length} tools</span>
         <span>4 categories</span>
         <span>Works offline</span>
         <kbd>⌘K</kbd>

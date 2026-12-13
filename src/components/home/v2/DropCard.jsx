@@ -9,7 +9,7 @@ import {
 } from 'lucide-react'
 import { useWorkflow } from '../../../context/WorkflowContext'
 import { useShare } from '../../../context/ShareContext'
-import { suggestTools } from '../../../utils/fileRouting'
+import { suggestToolsWithMagic } from '../../../utils/fileRouting'
 
 const FORMAT_CHIPS = ['PDF', 'JPG', 'PNG', 'HEIC', 'MP4', 'DOCX', 'MP3', 'ZIP', 'ANY']
 
@@ -63,10 +63,10 @@ export default function DropCard() {
   const [pending, setPending] = useState(null)
   const [preparingShare, setPreparingShare] = useState(false)
 
-  const acceptFiles = (files) => {
+  const acceptFiles = async (files) => {
     const list = Array.from(files || []).filter(Boolean)
     if (!list.length) return
-    const plan = suggestTools(list)
+    const plan = await suggestToolsWithMagic(list)
     if (!plan) return
     setStatus('')
     setPending(plan)

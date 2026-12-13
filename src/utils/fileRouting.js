@@ -1,3 +1,5 @@
+import { readMagicBytes } from './magic-bytes'
+
 // Routing for the homepage "Drop anything" card.
 // Instead of jumping straight to one tool, we return a ranked list of
 // tools that can handle the dropped files so the user can choose.
@@ -46,10 +48,15 @@ const TOOLS = {
   'repeat-video': { route: '/repeat-video', toolId: 'repeat-video', label: 'Repeat Video', hint: 'Loop a clip N times' },
 
   'word-to-pdf': { route: '/word-to-pdf', toolId: 'word-to-pdf', label: 'Word to PDF', hint: 'Convert a .docx document' },
+  'create-zip': { route: '/tools/create-zip', toolId: 'create-zip', label: 'Create ZIP', hint: 'Bundle these files into one archive' },
+  'extract-zip': { route: '/tools/extract-zip', toolId: 'extract-zip', label: 'Extract ZIP', hint: 'Open this archive' },
   share: { route: '/share', toolId: 'share', label: 'Share Directly', hint: 'Send peer-to-peer, no uploads' },
 }
 
-function kindOf(file) {
+const KIND_BY_MIME = (mime = '') => mime === 'application/pdf' ? 'pdf' : mime.startsWith('image/') ? 'image' : mime === 'video/quicktime' ? 'mov' : mime.startsWith('video/') ? 'video' : mime.startsWith('audio/') ? 'audio' : mime.includes('zip') ? 'archive' : ''
+
+function kindOf(file, detected) {
+  if (detected) return detected
   const ext = (file.name.split('.').pop() || '').toLowerCase()
   if (EXT_KIND[ext]) return EXT_KIND[ext]
   if (file.type.startsWith('image/')) return 'image'
@@ -76,11 +83,11 @@ function summarize(list, kinds) {
 }
 
 // Returns { summary, options: [{ route, toolId, label, hint }] } or null.
-export function suggestTools(files) {
+export function suggestTools(files, detectedKinds = null) {
   const list = Array.from(files || []).filter(Boolean)
   if (!list.length) return null
 
-  const kinds = list.map(kindOf)
+  const kinds = list.map((file, index) => kindOf(file, detectedKinds?.[index]))
   const count = (k) => kinds.filter((x) => x === k).length
 
   const pdfs = count('pdf')
@@ -123,6 +130,24 @@ export function suggestTools(files) {
   if (!options.length) options = pick(['share'])
 
   return { summary, files: list, options }
+}
+
+export async function suggestToolsWithMagic(files) {
+  const list = Array.from(files || []).filter(Boolean)
+  if (!list.length) return null
+  const detected = await Promise.all(list.map(async (file) => {
+    try {
+      const hit = await readMagicBytes(file)
+      return hit ? (hit.extension === 'mov' ? 'mov' : hit.kind) : null
+    } catch { return null }
+  }))
+  const plan = suggestTools(list, detected)
+  const kinds = detected.map((kind) => kind || kindOf(list[detected.indexOf(kind)] || list[0]))
+  if (new Set(kinds.filter(Boolean)).size > 1 || kinds.includes('archive')) {
+    const zip = TOOLS['create-zip']
+    if (zip && !plan.options.some((option) => option.toolId === 'create-zip')) plan.options.push(zip)
+  }
+  return plan
 }
 
 // Backwards-compatible single best target.
