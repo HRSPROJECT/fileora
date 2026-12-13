@@ -7274,3 +7274,45 @@ html.dark .theme-icon-sun { display: none; }
   .share-actions .share-primary,
   .share-actions .share-secondary { width: 100%; }
 }
+
+/* Mobile workspace hardening: keep previews, queues and action buttons inside
+   the viewport on narrow screens and older iOS Safari. */
+@media (max-width: 640px) {
+  .workspace-panel,
+  .workspace-grid,
+  .workspace-preview,
+  .workspace-controls,
+  .file-order-list,
+  .file-list-panel {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .workspace-controls {
+    width: 100%;
+  }
+
+  .workspace-controls .btn,
+  .action-row > *,
+  .file-chip,
+  .success-banner {
+    max-width: 100%;
+  }
+
+  .workspace-preview iframe,
+  .workspace-preview img,
+  .workspace-preview canvas,
+  .workspace-preview video {
+    max-width: 100%;
+    max-height: 100%;
+  }
+
+  .file-order-row {
+    flex-wrap: wrap;
+  }
+
+  .file-order-row .file-order-name {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

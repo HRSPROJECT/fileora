@@ -5,6 +5,7 @@ import ContinueWithBlob from '../components/shared/ContinueWithBlob'
 import { Helmet } from 'react-helmet-async'
 import { RotateCw, RotateCcw, ArrowLeft, Shield, Download, FileText, Sparkles, HelpCircle, Check } from 'lucide-react'
 import Navbar from '../components/shared/Navbar'
+import PdfPreviewCanvas from '../components/shared/PdfPreviewCanvas'
 import Footer from '../components/shared/Footer'
 import DropZone from '../components/shared/DropZone'
 import HowItWorks from '../components/home/HowItWorks'
@@ -294,11 +295,7 @@ export default function RotatePdf() {
 
               {/* PDF Preview page block */}
               {downloadableBlob ? (
-                <iframe
-                  src={URL.createObjectURL(downloadableBlob) + '#toolbar=0'}
-                  title="PDF Preview"
-                  style={{ width: '100%', height: '100%', flex: 1, border: 'none' }}
-                />
+                <PdfPreviewCanvas blob={downloadableBlob} alt="PDF preview" />
               ) : (
                 <div style={{ flex: 1, padding: '20px', overflowY: 'auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))', gap: '16px', alignContent: 'start' }}>
                   {thumbnails.map((thumb) => {

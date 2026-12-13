@@ -5,6 +5,7 @@ import ContinueWithBlob from '../components/shared/ContinueWithBlob'
 import { Helmet } from 'react-helmet-async'
 import { FileImage, ArrowLeft, Shield, Columns, Layout, Download, ArrowLeftCircle, ArrowRightCircle, Trash2, Sliders, Check } from 'lucide-react'
 import Navbar from '../components/shared/Navbar'
+import PdfPreviewCanvas from '../components/shared/PdfPreviewCanvas'
 import Footer from '../components/shared/Footer'
 import DropZone from '../components/shared/DropZone'
 import HowItWorks from '../components/home/HowItWorks'
@@ -207,11 +208,7 @@ export default function JpgToPdf() {
                   <span>Generating layouts and compiling PDF...</span>
                 </div>
               ) : resultUrl ? (
-                <iframe
-                  src={resultUrl + '#toolbar=0'}
-                  title="PDF Preview"
-                  style={{ width: '100%', height: '100%', flex: 1, border: 'none' }}
-                />
+                <PdfPreviewCanvas url={resultUrl} alt="PDF preview" />
               ) : (
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1, color: 'var(--text-secondary)' }}>
                   Queue initialized. Compiling...

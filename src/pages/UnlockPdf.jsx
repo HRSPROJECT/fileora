@@ -5,6 +5,7 @@ import ContinueWithBlob from '../components/shared/ContinueWithBlob'
 import { Helmet } from 'react-helmet-async'
 import { FileLock2, ArrowLeft, Shield, Unlock, Download } from 'lucide-react'
 import Navbar from '../components/shared/Navbar'
+import PdfPreviewCanvas from '../components/shared/PdfPreviewCanvas'
 import Footer from '../components/shared/Footer'
 import DropZone from '../components/shared/DropZone'
 import HowItWorks from '../components/home/HowItWorks'
@@ -157,11 +158,7 @@ export default function UnlockPdf() {
             {/* Display status or PDF preview if unlocked */}
             <div className="workspace-preview" style={{ background: 'var(--bg-secondary)', borderRadius: '8px', minHeight: '400px', display: 'flex', flexDirection: 'column', position: 'relative' }}>
               {unlockedBlob ? (
-                <iframe
-                  src={URL.createObjectURL(unlockedBlob) + '#toolbar=0'}
-                  title="PDF Preview"
-                  style={{ width: '100%', height: '100%', flex: 1, border: 'none' }}
-                />
+                <PdfPreviewCanvas blob={unlockedBlob} alt="PDF preview" />
               ) : (
                 <div style={{ padding: '2rem', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px' }}>
                   <FileLock2 size={48} className="animate-pulse" style={{ color: 'var(--accent-primary)' }} />

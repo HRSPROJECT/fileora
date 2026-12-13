@@ -4,6 +4,7 @@ import { downloadBlob, formatBytes } from '../../utils/imageUtils'
 import { imagesToPdf } from '../../utils/pdfUtils'
 import { useBlobUrl } from '../../utils/useBlobUrl'
 import SecureShareButton from '../shared/SecureShareButton'
+import PdfPreviewCanvas from '../shared/PdfPreviewCanvas'
 import ContinueWithBlob from '../shared/ContinueWithBlob'
 
 export default function ImageToPdfWorkspace({ files, setFiles, onReset }) {
@@ -48,11 +49,7 @@ export default function ImageToPdfWorkspace({ files, setFiles, onReset }) {
     <section className="workspace-panel">
       <div className="workspace-preview" style={{ background: 'var(--bg-secondary)', borderRadius: '8px', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
         {previewUrl ? (
-          <iframe 
-            src={previewUrl + '#toolbar=0'} 
-            title="PDF Preview"
-            style={{ width: '100%', height: '100%', flex: 1, border: 'none' }}
-          />
+          <PdfPreviewCanvas url={previewUrl} alt="PDF preview" />
         ) : (
           <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <FileText size={44} style={{ opacity: 0.5 }} />

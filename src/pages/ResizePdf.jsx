@@ -5,6 +5,7 @@ import ContinueWithBlob from '../components/shared/ContinueWithBlob'
 import { Helmet } from 'react-helmet-async'
 import { Scale, ArrowLeft, Shield, Columns, Layout, Download } from 'lucide-react'
 import Navbar from '../components/shared/Navbar'
+import PdfPreviewCanvas from '../components/shared/PdfPreviewCanvas'
 import Footer from '../components/shared/Footer'
 import DropZone from '../components/shared/DropZone'
 import HowItWorks from '../components/home/HowItWorks'
@@ -196,11 +197,7 @@ export default function ResizePdf() {
                   <span>Rescaling PDF page layout and contents...</span>
                 </div>
               ) : resultBlob ? (
-                <iframe
-                  src={URL.createObjectURL(resultBlob) + '#toolbar=0'}
-                  title="PDF Preview"
-                  style={{ width: '100%', height: '100%', flex: 1, border: 'none' }}
-                />
+                <PdfPreviewCanvas blob={resultBlob} alt="PDF preview" />
               ) : (
                 <div className="tool-description-para-last">Ready. Select layout options to resize.</div>
               )}

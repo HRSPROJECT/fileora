@@ -60,6 +60,7 @@ const ImageComparisonSlider = ({ originalUrl, optimizedUrl, originalSize, optimi
         border: '1px solid var(--border-color)',
         borderRadius: 'var(--radius-xl)',
         userSelect: 'none',
+        touchAction: 'pan-y',
         backgroundColor: 'var(--bg-tertiary)'
       }}
       onMouseDown={handleMouseDown}
