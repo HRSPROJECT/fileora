@@ -10,6 +10,7 @@ import {
 import { useWorkflow } from '../../../context/WorkflowContext'
 import { useShare } from '../../../context/ShareContext'
 import { suggestToolsWithMagic } from '../../../utils/fileRouting'
+import { pipelineStore } from '../../../store/pipeline-store'
 
 const FORMAT_CHIPS = ['PDF', 'JPG', 'PNG', 'HEIC', 'MP4', 'DOCX', 'MP3', 'ZIP', 'ANY']
 
@@ -98,6 +99,15 @@ export default function DropCard() {
       } finally {
         setPreparingShare(false)
       }
+      return
+    }
+
+    if (option.route.startsWith('/tools/')) {
+      const targetSlug = option.route.split('/tools/')[1]?.split('?')[0]
+      if (targetSlug) pipelineStore.setHandoff(pending.files, targetSlug)
+      setPending(null)
+      setStatus('')
+      navigate(option.route)
       return
     }
 

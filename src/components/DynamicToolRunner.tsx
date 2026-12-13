@@ -75,6 +75,11 @@ export default function DynamicToolRunner({ tool, initialFiles = [] }: RunnerPro
 
   useEffect(() => setValues(initialValues(tool)), [tool])
 
+  useEffect(() => {
+    const handedOff = pipelineStore.takeHandoff(tool.slug)
+    if (handedOff.length) setFiles(handedOff)
+  }, [tool.slug])
+
   const addFiles = useCallback((incoming: File[]) => {
     setFiles((current) => [...current, ...incoming])
     setError('')

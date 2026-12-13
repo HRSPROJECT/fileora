@@ -9,6 +9,7 @@ export type PipelineOutput = {
 type Listener = (output: PipelineOutput | null) => void
 
 let current: PipelineOutput | null = null
+let handoff: { files: File[]; targetSlug: string } | null = null
 const listeners = new Set<Listener>()
 
 const emit = () => listeners.forEach((listener) => listener(current))
@@ -23,6 +24,13 @@ export const pipelineStore = {
   clear: () => {
     current = null
     emit()
+  },
+  setHandoff: (files: File[], targetSlug: string) => { handoff = { files, targetSlug } },
+  takeHandoff: (targetSlug: string) => {
+    if (!handoff || handoff.targetSlug !== targetSlug) return []
+    const files = handoff.files
+    handoff = null
+    return files
   },
   subscribe: (listener: Listener) => {
     listeners.add(listener)

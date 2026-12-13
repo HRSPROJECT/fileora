@@ -26,7 +26,7 @@ export function getRecentTools() {
     const parsed = JSON.parse(raw)
     if (!Array.isArray(parsed)) return []
     return parsed
-      .filter((href) => typeof href === 'string' && TOOL_HREFS.has(href))
+      .filter((href) => typeof href === 'string' && (TOOL_HREFS.has(href) || href.startsWith('/tools/')))
       .slice(0, MAX_RECENT)
   } catch {
     return []
@@ -43,7 +43,7 @@ export function clearRecentTools() {
 }
 
 export function recordToolUse(href) {
-  if (!href || !TOOL_HREFS.has(href)) return
+  if (!href || (!TOOL_HREFS.has(href) && !href.startsWith('/tools/'))) return
   try {
     const previous = getRecentTools().filter((item) => item !== href)
     const next = [href, ...previous].slice(0, MAX_RECENT)
