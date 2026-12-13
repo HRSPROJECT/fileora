@@ -4,7 +4,7 @@ export type ToolCategory =
 
 export type EngineId =
   | 'media-worker' | 'image-worker' | 'pdf-worker'
-  | 'archive-worker' | 'pure-ts' | 'ai-worker'
+  | 'archive-worker' | 'pure-ts' | 'ai-worker' | 'legacy-adapter'
 
 export type ControlField =
   | { type: 'slider' | 'range'; id: string; label: string; min: number; max: number; step?: number; defaultValue: number; unit?: string }

@@ -1,9 +1,11 @@
 import type { ToolCategory, ToolDefinition } from './types'
 import { videoTools } from './categories/video'
+import { pdfTools } from './categories/pdf'
+import { imageTools } from './categories/image'
 import { legacyTools } from './categories/legacy'
 import { extraTools } from './categories/extra'
 
-export const toolsRegistry: ToolDefinition[] = [...videoTools, ...legacyTools, ...extraTools]
+export const toolsRegistry: ToolDefinition[] = [...pdfTools, ...imageTools, ...videoTools, ...legacyTools, ...extraTools]
 
 const bySlug = new Map(toolsRegistry.map((tool) => [tool.slug, tool]))
 const byId = new Map(toolsRegistry.map((tool) => [tool.id, tool]))
