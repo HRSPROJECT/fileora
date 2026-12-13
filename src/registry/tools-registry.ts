@@ -5,8 +5,13 @@ import { imageTools } from './categories/image'
 import { legacyTools } from './categories/legacy'
 import { extraTools } from './categories/extra'
 import { utilityTools } from './categories/utilities'
+import { devTools } from './categories/dev'
+import { dataTools } from './categories/data'
+import { textTools } from './categories/text'
+import { securityTools } from './categories/security'
+import { designTools } from './categories/design'
 
-export const toolsRegistry: ToolDefinition[] = [...pdfTools, ...imageTools, ...videoTools, ...legacyTools, ...extraTools, ...utilityTools]
+export const toolsRegistry: ToolDefinition[] = [...pdfTools, ...imageTools, ...videoTools, ...legacyTools, ...extraTools, ...utilityTools, ...devTools, ...dataTools, ...textTools, ...securityTools, ...designTools]
 
 const bySlug = new Map(toolsRegistry.map((tool) => [tool.slug, tool]))
 const byId = new Map(toolsRegistry.map((tool) => [tool.id, tool]))
