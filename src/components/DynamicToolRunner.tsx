@@ -7,6 +7,9 @@ import { pipelineStore } from '../store/pipeline-store'
 import { downloadZip } from '../utils/batch-zip'
 import { formatBytes } from '../utils/imageUtils'
 import { runMediaInWorker } from '../engines/mediaClient'
+import { runImageInWorker } from '../engines/imageClient'
+import { runPdfInWorker } from '../engines/pdfClient'
+import { runArchiveInWorker } from '../engines/archiveClient'
 import DropZone from './shared/DropZone'
 
 type RunnerProps = { tool: ToolDefinition; initialFiles?: File[] }
@@ -96,8 +99,24 @@ export default function DynamicToolRunner({ tool, initialFiles = [] }: RunnerPro
         }
         setOutputs(next)
         pipelineStore.set({ sourceToolId: tool.id, blobs: next.map((item) => item.blob), names: next.map((item) => item.name), mimeType: next[0]?.blob.type || 'application/octet-stream' })
+      } else if (tool.engine === 'image-worker') {
+        const next: Output[] = []
+        for (const file of files) {
+          const result = await runImageInWorker(file, tool.operation, { ...values, quality: Number(values.quality || 80) }, ({ progress: p }) => setProgress(p || 0))
+          next.push(...result.map((item) => ({ name: item.filename, blob: item.blob })))
+        }
+        setOutputs(next)
+        pipelineStore.set({ sourceToolId: tool.id, blobs: next.map((item) => item.blob), names: next.map((item) => item.name), mimeType: next[0]?.blob.type || 'application/octet-stream' })
+      } else if (tool.engine === 'pdf-worker') {
+        const next = (await runPdfInWorker(files, tool.operation, values, ({ progress: p }) => setProgress(p || 0))).map((item) => ({ name: item.filename, blob: item.blob }))
+        setOutputs(next)
+        pipelineStore.set({ sourceToolId: tool.id, blobs: next.map((item) => item.blob), names: next.map((item) => item.name), mimeType: 'application/pdf' })
+      } else if (tool.engine === 'archive-worker') {
+        const next = (await runArchiveInWorker(files, tool.operation, values, ({ progress: p }) => setProgress(p || 0))).map((item) => ({ name: item.filename, blob: item.blob }))
+        setOutputs(next)
+        pipelineStore.set({ sourceToolId: tool.id, blobs: next.map((item) => item.blob), names: next.map((item) => item.name), mimeType: next[0]?.blob.type || 'application/zip' })
       } else {
-        throw new Error(`${tool.engine} engine is being migrated. This tool is not available in the dynamic runner yet.`)
+        throw new Error(`Unsupported engine: ${tool.engine}`)
       }
       setProgress(100)
     } catch (err) {
