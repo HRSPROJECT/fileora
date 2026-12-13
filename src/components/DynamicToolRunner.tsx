@@ -6,6 +6,7 @@ import { relatedTools } from '../registry/tools-registry'
 import { pipelineStore } from '../store/pipeline-store'
 import { downloadZip } from '../utils/batch-zip'
 import { formatBytes } from '../utils/imageUtils'
+import { runMediaInWorker } from '../engines/mediaClient'
 import DropZone from './shared/DropZone'
 
 type RunnerProps = { tool: ToolDefinition; initialFiles?: File[] }
@@ -84,15 +85,13 @@ export default function DynamicToolRunner({ tool, initialFiles = [] }: RunnerPro
     setRunning(true); setError(''); setOutputs([]); setProgress(0)
     try {
       if (tool.engine === 'media-worker') {
-        const { convertVideo } = await import('../utils/videoConvert')
         const next: Output[] = []
         for (let index = 0; index < files.length; index += 1) {
           const file = files[index]
-          const result = await (convertVideo as (f: File, options: Record<string, unknown>) => Promise<{ blob: Blob; ext: string }>)(file, {
+          const result = await runMediaInWorker(file, {
             to: String(values.to || tool.presetParams?.to || 'mp4'),
             quality: String(values.quality || 'original'),
-            onProgress: ({ progress: p }: { progress?: number }) => setProgress(Math.round(((index + (p || 0) / 100) / files.length) * 100)),
-          })
+          }, ({ progress: p }) => setProgress(Math.round(((index + (p || 0) / 100) / files.length) * 100)))
           next.push({ name: `${file.name.replace(/\.[^/.]+$/, '')}.${result.ext}`, blob: result.blob })
         }
         setOutputs(next)

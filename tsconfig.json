@@ -16,6 +16,8 @@
     "src/utils/magic-bytes.ts",
     "src/utils/batch-zip.ts",
     "src/components/DynamicToolRunner.tsx",
-    "src/pages/ToolPage.tsx"
+    "src/pages/ToolPage.tsx",
+    "src/workers/**/*.ts",
+    "src/engines/**/*.ts"
   ]
 }
