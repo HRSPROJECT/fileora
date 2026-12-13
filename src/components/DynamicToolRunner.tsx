@@ -1,0 +1,171 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { Download, FileArchive, Loader, Play, Shield } from 'lucide-react'
+import type { ControlField, ToolDefinition } from '../registry/types'
+import { relatedTools } from '../registry/tools-registry'
+import { pipelineStore } from '../store/pipeline-store'
+import { downloadZip } from '../utils/batch-zip'
+import { formatBytes } from '../utils/imageUtils'
+import DropZone from './shared/DropZone'
+
+type RunnerProps = { tool: ToolDefinition; initialFiles?: File[] }
+type Output = { name: string; blob: Blob }
+
+const initialValues = (tool: ToolDefinition) => {
+  const values: Record<string, unknown> = { ...(tool.presetParams || {}) }
+  for (const control of tool.controlsSchema || []) values[control.id] = control.defaultValue
+  return values
+}
+
+const Control = ({ control, value, onChange }: { control: ControlField; value: unknown; onChange: (value: unknown) => void }) => {
+  if (control.type === 'select') {
+    return (
+      <label className="registry-control">
+        <span>{control.label}</span>
+        <select value={String(value ?? control.defaultValue)} onChange={(event) => onChange(event.target.value)}>
+          {control.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </select>
+      </label>
+    )
+  }
+  if (control.type === 'toggle') {
+    return (
+      <label className="registry-control registry-toggle">
+        <input type="checkbox" checked={Boolean(value)} onChange={(event) => onChange(event.target.checked)} />
+        <span>{control.label}</span>
+      </label>
+    )
+  }
+  if (control.type === 'text') {
+    return (
+      <label className="registry-control">
+        <span>{control.label}</span>
+        <input type="text" value={String(value ?? '')} placeholder={control.placeholder} onChange={(event) => onChange(event.target.value)} />
+      </label>
+    )
+  }
+  const numeric = typeof value === 'number' ? value : Number(value ?? control.defaultValue ?? 0)
+  return (
+    <label className="registry-control">
+      <span>{control.label}{control.type !== 'number' && `: ${numeric}${control.unit || ''}`}</span>
+      <input
+        type={control.type === 'number' ? 'number' : 'range'}
+        min={control.min}
+        max={control.max}
+        step={control.step || 1}
+        value={numeric}
+        onChange={(event) => onChange(Number(event.target.value))}
+      />
+    </label>
+  )
+}
+
+export default function DynamicToolRunner({ tool, initialFiles = [] }: RunnerProps) {
+  const [files, setFiles] = useState<File[]>(initialFiles)
+  const [values, setValues] = useState<Record<string, unknown>>(() => initialValues(tool))
+  const [outputs, setOutputs] = useState<Output[]>([])
+  const [running, setRunning] = useState(false)
+  const [error, setError] = useState('')
+  const [progress, setProgress] = useState(0)
+  const related = useMemo(() => relatedTools(tool), [tool])
+
+  useEffect(() => setValues(initialValues(tool)), [tool])
+
+  const addFiles = useCallback((incoming: File[]) => {
+    setFiles((current) => [...current, ...incoming])
+    setError('')
+    setOutputs([])
+  }, [])
+
+  const reset = () => { setFiles([]); setOutputs([]); setError(''); setProgress(0) }
+
+  const run = async () => {
+    if (!files.length || running) return
+    setRunning(true); setError(''); setOutputs([]); setProgress(0)
+    try {
+      if (tool.engine === 'media-worker') {
+        const { convertVideo } = await import('../utils/videoConvert')
+        const next: Output[] = []
+        for (let index = 0; index < files.length; index += 1) {
+          const file = files[index]
+          const result = await (convertVideo as (f: File, options: Record<string, unknown>) => Promise<{ blob: Blob; ext: string }>)(file, {
+            to: String(values.to || tool.presetParams?.to || 'mp4'),
+            quality: String(values.quality || 'original'),
+            onProgress: ({ progress: p }: { progress?: number }) => setProgress(Math.round(((index + (p || 0) / 100) / files.length) * 100)),
+          })
+          next.push({ name: `${file.name.replace(/\.[^/.]+$/, '')}.${result.ext}`, blob: result.blob })
+        }
+        setOutputs(next)
+        pipelineStore.set({ sourceToolId: tool.id, blobs: next.map((item) => item.blob), names: next.map((item) => item.name), mimeType: next[0]?.blob.type || 'application/octet-stream' })
+      } else {
+        throw new Error(`${tool.engine} engine is being migrated. This tool is not available in the dynamic runner yet.`)
+      }
+      setProgress(100)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not run this tool.')
+    } finally {
+      setRunning(false)
+    }
+  }
+
+  return (
+    <div className="registry-runner">
+      <div className="card registry-drop">
+        <DropZone accept={tool.acceptedMimes.join(',')} multiple helpText={tool.shortDesc} onFiles={addFiles} previewFile={undefined} error={undefined} />
+        {files.length > 0 && (
+          <div className="registry-files">
+            {files.map((file, index) => (
+              <div key={`${file.name}-${index}`} className="registry-file-row">
+                <span>{file.name}</span><small>{formatBytes(file.size)}</small>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {files.length > 0 && (
+        <div className="card registry-config">
+          {(tool.controlsSchema || []).map((control) => (
+            <Control key={control.id} control={control} value={values[control.id]} onChange={(value) => setValues((current) => ({ ...current, [control.id]: value }))} />
+          ))}
+          <div className="registry-actions">
+            <button type="button" className="btn btn-primary btn-gradient" onClick={run} disabled={running}>
+              {running ? <Loader size={18} className="spinner" /> : <Play size={18} />} {running ? `Processing ${progress}%` : `Run ${tool.title}`}
+            </button>
+            <button type="button" className="btn btn-secondary" onClick={reset}>Clear</button>
+          </div>
+          {running && <div className="registry-progress"><div style={{ width: `${progress}%` }} /></div>}
+          {error && <p className="error-message">{error}</p>}
+        </div>
+      )}
+
+      {outputs.length > 0 && (
+        <div className="card registry-output">
+          <div className="registry-output-head"><Shield size={15} /> Processed offline</div>
+          {outputs.map((output) => {
+            const url = URL.createObjectURL(output.blob)
+            return (
+              <div key={output.name} className="registry-file-row">
+                <span>{output.name}</span><small>{formatBytes(output.blob.size)}</small>
+                <a className="btn btn-secondary" href={url} download={output.name}><Download size={15} /> Download</a>
+              </div>
+            )
+          })}
+          {outputs.length > 1 && (
+            <button type="button" className="btn btn-primary" onClick={() => downloadZip(outputs)}>
+              <FileArchive size={16} /> Download All (.zip)
+            </button>
+          )}
+          {related.length > 0 && (
+            <div className="registry-related">
+              <strong>Continue With…</strong>
+              <div>
+                {related.map((item) => <Link key={item.slug} className="continue-with-chip" to={item.legacyHref || `/tools/${item.slug}`}>{item.title}</Link>)}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}

@@ -21,7 +21,7 @@ const convert = (id: string, from: string, to: string): ToolDefinition => ({
   operation: 'convert',
   presetParams: { from: from.toLowerCase(), to: to.toLowerCase() },
   acceptedMimes: ['video/'],
-  relatedSlugs: ['video-compressor', 'trim-video', 'video-converter'],
+  relatedSlugs: ['compress-video', 'trim-video', 'video-converter'],
   seo: videoSeo(from, to),
 })
 
@@ -45,7 +45,7 @@ export const videoTools: ToolDefinition[] = [
       ] },
     ],
     acceptedMimes: ['video/'],
-    relatedSlugs: ['video-compressor', 'trim-video', 'merge-video', 'mp4-to-mp3'],
+    relatedSlugs: ['compress-video', 'trim-video', 'merge-video', 'mp4-to-mp3'],
     seo: {
       metaTitle: 'Any Video Converter — MP4, MOV, WebM, MKV | Fileora',
       metaDescription: 'Convert MOV, MP4, MKV, WebM, AVI and more locally with WebCodecs. No uploads.',
