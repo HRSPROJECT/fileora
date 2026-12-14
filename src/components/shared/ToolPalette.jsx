@@ -71,6 +71,7 @@ export default function ToolPalette() {
 
   useEffect(() => {
     const onKey = (event) => {
+      if (event.key === '/' && !event.metaKey && !event.ctrlKey && !event.altKey && !['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName || '')) { event.preventDefault(); setOpen(true); return }
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault()
         setOpen((value) => !value)
