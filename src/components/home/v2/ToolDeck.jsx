@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowUpRight } from 'lucide-react'
+import { ArrowLeftRight, ArrowUpRight, Archive, FileText, Film, Image as ImageIcon, KeyRound, Palette, Shuffle, Sparkles, Type, Wrench } from 'lucide-react'
 import { tools } from '../../../data/tools'
 import { TOOL_CATEGORIES } from '../../../utils/toolCategories'
 import { recordToolUse } from '../../../utils/recentTools'
@@ -44,7 +44,9 @@ export default function ToolDeck() {
     const q = query.trim().toLowerCase()
     return q ? rows.filter((tool) => `${tool.title} ${tool.href} ${tool.description || ''}`.toLowerCase().includes(q)) : rows
   }, [active, allTools, byHref, query])
-  const rows = expanded || query ? allRows : allRows.slice(0, 12)
+  const primaryUnitSlugs = ['unit-length-m-to-cm', 'unit-weight-kg-to-g', 'unit-data-mb-to-gb', 'unit-temperature-c-to-f', 'unit-speed-mps-to-kph', 'unit-time-min-to-s']
+  const rows = expanded || query ? allRows : active === 'utilities' ? primaryUnitSlugs.map((slug) => allRows.find((tool) => tool.href.endsWith(slug) || tool.href.includes(slug))).filter(Boolean) : allRows.slice(0, 12)
+  const iconFor = (tool) => tool.icon || (tool.category === 'pdf' ? <FileText size={18} /> : tool.category === 'image' ? <ImageIcon size={18} /> : tool.category === 'video' || tool.category === 'audio' ? <Film size={18} /> : tool.category === 'archive' ? <Archive size={18} /> : tool.category === 'ai' ? <Sparkles size={18} /> : tool.category === 'security' ? <KeyRound size={18} /> : tool.category === 'design' ? <Palette size={18} /> : tool.category === 'text' ? <Type size={18} /> : tool.category === 'dev' || tool.category === 'data' ? <Shuffle size={18} /> : <Wrench size={18} />)
 
   const tab = TABS.find((item) => item.id === active) || TABS[0]
 
@@ -105,7 +107,7 @@ export default function ToolDeck() {
               >
                 <span className="fx-tool-num">{String(index + 1).padStart(2, '0')}</span>
                 <span className={`fx-tool-ico fx-cat-${tool.category}`} aria-hidden="true">
-                  {tool.icon}
+                  {iconFor(tool)}
                 </span>
                 <span className="fx-tool-name">{tool.title}</span>
                 <span className="fx-tool-meta">{tool.formats || tool.description}</span>

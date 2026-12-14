@@ -42,6 +42,7 @@ export interface ToolDefinition {
   magicBytes?: MagicSignature[]
   relatedSlugs?: string[]
   inputMode?: 'file' | 'text' | 'file-or-text'
+  uiVariant?: 'split-code' | 'live-generator' | 'color-studio' | 'unit-converter' | 'workspace'
   sampleInput?: string
   seo: ToolSEO
   /** Existing React route while a tool is being migrated into the registry. */

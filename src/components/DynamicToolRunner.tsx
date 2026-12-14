@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { Download, FileArchive, Loader, Play, Shield } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { ArrowLeftRight, Download, FileArchive, Loader, Play, RefreshCw, Shield } from 'lucide-react'
 import type { ControlField, ToolDefinition } from '../registry/types'
 import { relatedTools } from '../registry/tools-registry'
 import { pipelineStore } from '../store/pipeline-store'
@@ -87,6 +87,8 @@ function OutputPreview({ output }: { output: Output }) {
 }
 
 export default function DynamicToolRunner({ tool, initialFiles = [] }: RunnerProps) {
+  const navigate = useNavigate()
+  const variant = tool.uiVariant || (tool.operation === 'unit' ? 'unit-converter' : ['color','contrast','css-gradient','box-shadow','radius'].includes(tool.operation) ? 'color-studio' : ['password','pin','uuid','ulid','nanoid','qr-svg','lorem','hash'].includes(tool.operation) ? 'live-generator' : tool.engine === 'pure-ts' ? 'split-code' : 'workspace')
   const [files, setFiles] = useState<File[]>(initialFiles)
   const [values, setValues] = useState<Record<string, unknown>>(() => initialValues(tool))
   const [outputs, setOutputs] = useState<Output[]>([])
@@ -110,7 +112,45 @@ export default function DynamicToolRunner({ tool, initialFiles = [] }: RunnerPro
     setOutputs([])
   }, [])
 
-  const reset = () => { setFiles([]); setOutputs([]); setError(''); setProgress(0) }
+  const reset = () => { setFiles([]); setOutputs([]); setError(''); setProgress(0); setTextOutput('') }
+
+  const executePure = useCallback(async () => {
+    if (tool.engine !== 'pure-ts') return
+    try {
+      const { runPureTsTool } = await import('../engines/pureTsEngine')
+      const result = await runPureTsTool(tool, values, textInput)
+      setTextOutput(result)
+      setError('')
+      pipelineStore.set({ sourceToolId: tool.id, blobs: [new Blob([result], { type: 'text/plain' })], names: [`${tool.slug}.txt`], mimeType: 'text/plain' })
+    } catch (err) {
+      setTextOutput('')
+      setError(err instanceof Error ? err.message : 'Could not run this tool.')
+    }
+  }, [tool, values, textInput])
+
+  useEffect(() => {
+    if (tool.engine !== 'pure-ts' || variant === 'live-generator') return undefined
+    const id = window.setTimeout(() => { executePure() }, 80)
+    return () => window.clearTimeout(id)
+  }, [executePure, tool.engine, variant, textInput])
+
+  useEffect(() => {
+    if (tool.engine === 'pure-ts' && variant === 'live-generator') { executePure() }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tool.slug])
+
+  const swap = () => {
+    if (tool.operation === 'format-convert') {
+      const from = String(tool.presetParams?.from || ''); const to = String(tool.presetParams?.to || '')
+      if (from && to) { navigate(`/tools/${to}-to-${from}`); return }
+    }
+    if (tool.operation === 'unit') {
+      const group = String(tool.presetParams?.group || ''); const from = String(tool.presetParams?.from || ''); const to = String(tool.presetParams?.to || '')
+      if (group && from && to) pipelineStore.setHandoff([], `unit-${group}-${to}-to-${from}`), navigate(`/tools/unit-${group}-${to}-to-${from}`)
+      return
+    }
+    if (textOutput) setTextInput(textOutput)
+  }
 
   const run = async () => {
     if (running) return
@@ -171,10 +211,30 @@ export default function DynamicToolRunner({ tool, initialFiles = [] }: RunnerPro
     <div className="registry-runner">
       <div className="card registry-drop">
         {tool.engine === 'pure-ts' ? (
-          <label className="registry-control">
-            <span>{tool.inputMode === 'text' ? 'Input value' : 'Text or code input'}</span>
-            <textarea value={textInput} onChange={(event) => setTextInput(event.target.value)} rows={8} placeholder={tool.sampleInput || 'Paste text or enter a value...'} />
-          </label>
+          variant === 'unit-converter' ? (
+            <div className="registry-unit-card">
+              <label className="registry-control"><span>From {String(tool.presetParams?.from || '').toUpperCase()}</span><input type="number" inputMode="decimal" value={textInput} onChange={(event) => setTextInput(event.target.value)} aria-label="Input value" /></label>
+              <button type="button" className="btn btn-secondary" onClick={swap}><ArrowLeftRight size={16} /> Swap</button>
+              <div className="registry-unit-result"><span>To {String(tool.presetParams?.to || '').toUpperCase()}</span><strong>{textOutput || '—'}</strong></div>
+            </div>
+          ) : variant === 'color-studio' ? (
+            <div>
+              <label className="registry-control"><span>Color input</span><input value={textInput} onChange={(event) => setTextInput(event.target.value)} placeholder="#ff0000" aria-label="Color input" /></label>
+              <div className="registry-color-preview" style={{ background: textInput.trim().startsWith('#') ? textInput.trim() : '#111827' }}><span>Aa — preview</span></div>
+              {textOutput && <p className="registry-color-output">{textOutput}</p>}
+            </div>
+          ) : variant === 'split-code' ? (
+            <div className="registry-split">
+              <label className="registry-control"><span>Input · {textInput.length} chars · {new Blob([textInput]).size} bytes</span><textarea value={textInput} onChange={(event) => setTextInput(event.target.value)} rows={10} placeholder={tool.sampleInput || 'Paste text or code...'} /></label>
+              <button type="button" className="btn btn-secondary registry-swap" onClick={swap}><ArrowLeftRight size={16} /> Swap Input ↔ Output</button>
+              <label className="registry-control"><span>Output · {textOutput.length} chars</span><textarea value={textOutput} readOnly rows={10} placeholder="Live output..." /></label>
+            </div>
+          ) : (
+            <label className="registry-control">
+              <span>{tool.inputMode === 'text' ? 'Input value' : 'Text or code input'}</span>
+              <textarea value={textInput} onChange={(event) => setTextInput(event.target.value)} rows={8} placeholder={tool.sampleInput || 'Paste text or enter a value...'} />
+            </label>
+          )
         ) : (
           <DropZone accept={tool.acceptedMimes.join(',')} multiple helpText={tool.shortDesc} onFiles={addFiles} previewFile={undefined} error={undefined} />
         )}
@@ -195,6 +255,7 @@ export default function DynamicToolRunner({ tool, initialFiles = [] }: RunnerPro
             <Control key={control.id} control={control} value={values[control.id]} onChange={(value) => setValues((current) => ({ ...current, [control.id]: value }))} />
           ))}
           <div className="registry-actions">
+            {tool.sampleInput && <button type="button" className="btn btn-secondary" onClick={() => setTextInput(tool.sampleInput || '')}>Try realistic sample</button>}
             <button type="button" className="btn btn-primary btn-gradient" onClick={run} disabled={running}>
               {running ? <Loader size={18} className="spinner" /> : <Play size={18} />} {running ? `Processing ${progress}%` : `Run ${tool.title}`}
             </button>
@@ -208,7 +269,7 @@ export default function DynamicToolRunner({ tool, initialFiles = [] }: RunnerPro
       {textOutput && (
         <div className="card registry-output">
           <div className="registry-output-head"><Shield size={15} /> Result</div>
-          <textarea readOnly value={textOutput} rows={8} />
+          {textOutput.trim().startsWith('<svg') ? <div className="registry-qr-preview" dangerouslySetInnerHTML={{ __html: textOutput }} /> : <textarea readOnly value={textOutput} rows={8} />}
           <div className="registry-actions">
             <button type="button" className="btn btn-secondary" onClick={() => navigator.clipboard?.writeText(textOutput)}>Copy Output</button>
             <a className="btn btn-secondary" href={URL.createObjectURL(new Blob([textOutput], { type: 'text/plain' }))} download={`${tool.slug}.txt`}><Download size={15} /> Download</a>
