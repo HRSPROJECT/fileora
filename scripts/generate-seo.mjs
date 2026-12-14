@@ -35,19 +35,21 @@ function inject(template, tool) {
   return html
 }
 
+const toolsCount = seoTools.length
 for (const tool of seoTools) {
   const dir = join(dist, 'tools', tool.slug)
   mkdirSync(dir, { recursive: true })
   writeFileSync(join(dir, 'index.html'), inject(template, tool))
 }
 
-const llmsHeader = '# Fileora\n\nFree, private, 100% client-side tools. No uploads.\n'
+const llmsHeader = '# Fileora\n\nMCP endpoint: https://fileora.tech/api/mcp\nFree, private, 100% client-side tools. No uploads.\n'
 const groupText = ([cat, tools]) => `\n## ${cat} (${tools.length})\n\n` + tools.map(t => `- [${t.title}](https://fileora.tech/tools/${t.slug}) — ${t.shortDesc}`).join('\n')
 writeFileSync(join(dist, 'llms.txt'), llmsHeader + [...byCat.entries()].map(groupText).join('\n') + '\n')
 writeFileSync(join(dist, 'llms-full.txt'), llmsHeader + [...byCat.entries()].map(([cat, tools]) => `\n## ${cat}\n\n` + tools.map(t => `### ${t.title}\nURL: https://fileora.tech/tools/${t.slug}\nDescription: ${t.shortDesc}\nFormats: ${t.acceptedMimes.join(', ')}\n`).join('\n')).join('\n'))
 
 const urlset = (tools) => `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` + tools.map(t => `  <url><loc>https://fileora.tech/tools/${t.slug}</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>`).join('\n') + '\n</urlset>\n'
 for (const [cat, tools] of byCat) writeFileSync(join(dist, `sitemap-${cat}.xml`), urlset(tools))
+const hubDir = join(dist, 'tools'); mkdirSync(hubDir, { recursive: true }); writeFileSync(join(hubDir, 'index.html'), template.replace(/<title>[\s\S]*?<\/title>/i, '<title>All Tools — Fileora</title>').replace(/<div id="root">/, `<div id="root"><div class="seo-static"><h1>All Fileora Tools</h1><p>${toolsCount} client-side tools.</p></div>`))
 const catSitemaps = [...byCat.keys()].map(cat => `  <sitemap><loc>https://fileora.tech/sitemap-${cat}.xml</loc><lastmod>${today}</lastmod></sitemap>`).join('\n')
 writeFileSync(join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${catSitemaps}\n</sitemapindex>\n`)
 console.log(`SEO generated: ${seoTools.length} tool pages, ${byCat.size} category sitemaps`)

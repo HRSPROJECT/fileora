@@ -37,7 +37,7 @@ export const ThemeProvider = ({ children }) => {
     if (stored !== theme) {
       setTheme(stored);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once after hydration
+     
   }, []);
 
   useEffect(() => {

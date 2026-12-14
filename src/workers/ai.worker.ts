@@ -78,7 +78,8 @@ ctxWorker.onmessage = async (event: MessageEvent) => {
     }
     if (operation === 'audio-to-text' || operation === 'video-to-subtitles') {
       post({ type: 'stage', stage: 'downloading-model', progress: 5, detail: 'Downloading Whisper model...' })
-      const { pipeline } = await import('@huggingface/transformers')
+      // @ts-expect-error - remote ESM, loaded lazily to keep WASM out of dist
+      const { pipeline } = await import(/* @vite-ignore */ 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2/dist/transformers.min.js')
       const transcriber: any = await pipeline('automatic-speech-recognition', 'Xenova/whisper-tiny.en', { dtype: 'q8' })
       post({ type: 'stage', stage: 'processing', progress: 40, detail: 'Transcribing audio...' })
       const audio = await audioFloat32(files[0])

@@ -251,7 +251,7 @@ export const sendFileChunks = (file, conn, onProgress, onStatus, onError) => {
       let lastDrainProgressAt = Date.now();
       let prevBuffered = channel.bufferedAmount;
       while (channel.bufferedAmount > 0 && isOpen()) {
-        // eslint-disable-next-line no-await-in-loop
+         
         await waitLowBuffer(channel, 0, DRAIN_POLL_MS);
         if (channel.bufferedAmount < prevBuffered) {
           prevBuffered = channel.bufferedAmount;

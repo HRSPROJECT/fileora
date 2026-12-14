@@ -13,13 +13,25 @@ const compact = (tool) => ({
   formats: Array.isArray(tool.acceptedMimes) ? tool.acceptedMimes.join(' ') : '',
 })
 
-const QUICK = ['/compress-pdf', '/merge-pdf', '/image-to-pdf', '/compress']
+const QUICK = ['/compress', '/tools/remove-background', '/convert', '/merge-pdf', '/split-pdf', '/tools/pdf-to-png', '/video-converter?from=mov&to=mp4', '/compress-video', '/tools/ocr-image-to-text', '/tools/audio-to-text', '/tools/csv-to-json', '/tools/json-formatter', '/tools/password-16', '/tools/create-zip', '/tools/count-words', '/tools/qr-code-generator']
 
 const QUICK_LABEL = {
-  '/compress-pdf': 'Compress PDF',
+  '/compress': 'Image Compressor',
+  '/tools/remove-background': 'Remove Background',
+  '/convert': 'Image Converter',
   '/merge-pdf': 'Merge PDF',
-  '/image-to-pdf': 'Image to PDF',
-  '/compress': 'Compress Image',
+  '/split-pdf': 'Split PDF',
+  '/tools/pdf-to-png': 'PDF to PNG',
+  '/video-converter?from=mov&to=mp4': 'MOV to MP4',
+  '/compress-video': 'Video Compressor',
+  '/tools/ocr-image-to-text': 'OCR Image to Text',
+  '/tools/audio-to-text': 'Audio to Text',
+  '/tools/csv-to-json': 'CSV to JSON',
+  '/tools/json-formatter': 'JSON Formatter',
+  '/tools/password-16': 'Password Generator',
+  '/tools/create-zip': 'Create ZIP',
+  '/tools/count-words': 'Word Counter',
+  '/tools/qr-code-generator': 'QR Code Generator',
 }
 
 const INTENT_WORDS = {

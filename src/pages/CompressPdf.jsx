@@ -705,7 +705,7 @@ export default function CompressPdf() {
       runCompression()
     }, 300)
     return () => clearTimeout(timer)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [files, targetSize, customQuality, pdfDpi, pdfQuality, pdfGrayscale, pdfStripMetadata, pdfRasterize])
 
   const handleDownload = () => {

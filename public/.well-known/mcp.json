@@ -1,0 +1,1 @@
+{ "mcpServers": [{ "name": "fileora", "url": "https://fileora.tech/api/mcp", "transport": "http" }] }
