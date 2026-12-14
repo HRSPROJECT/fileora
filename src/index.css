@@ -7339,3 +7339,11 @@ html.dark .theme-icon-sun { display: none; }
 .registry-related > div { display: flex; gap: 8px; flex-wrap: wrap; }
 .registry-control textarea { width: 100%; min-height: 160px; padding: 12px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-primary); color: var(--text-primary); font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; resize: vertical; }
 .registry-output textarea { width: 100%; min-height: 150px; padding: 12px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-primary); color: var(--text-primary); font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+
+/* Universal drop suggestions: show many matching tools in a scrollable panel */
+.fx-suggest-list { max-height: 420px; overflow-y: auto; }
+
+/* Footer link columns should wrap instead of stretching the footer */
+.footer-col-links { min-width: 0; }
+.footer-col-links .footer-nav-link { overflow-wrap: anywhere; }

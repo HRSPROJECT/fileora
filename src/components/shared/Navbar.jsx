@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { Menu, X, Sun, Moon, Search } from 'lucide-react'
+import { Menu, X, Sun, Moon, Search, Video, FileText, Image as ImageIcon } from 'lucide-react'
+import { tools as catalogTools } from '../../data/tools'
 import { useTheme } from '../../context/ThemeContext'
 import { WorkflowBackBar } from './ContinueWithPanel'
 import { VIDEO_CONVERTER_LINKS } from '../../utils/videoFormats'
@@ -29,6 +30,9 @@ export default function Navbar() {
   const { toggleTheme } = useTheme()
   const isHome = location.pathname === '/'
   const toolsHref = isHome ? '#tools' : '/#tools'
+
+  const iconByHref = new Map(catalogTools.map((t) => [t.href, t.icon]))
+  const toolIcon = (to, fallback) => iconByHref.get(to) || fallback
 
   const close = () => {
     setOpen(false)
@@ -115,7 +119,7 @@ export default function Navbar() {
                       onClick={close}
                       className={({ isActive }) => `nav-dropdown-item${isActive ? ' active' : ''}`}
                     >
-                      {t.name}
+                      <span className="nav-item-icon">{toolIcon(t.to, <ImageIcon size={15} />)}</span>{t.name}
                     </NavLink>
                   ))}
                 </div>
@@ -128,7 +132,7 @@ export default function Navbar() {
                       onClick={close}
                       className={({ isActive }) => `nav-dropdown-item${isActive ? ' active' : ''}`}
                     >
-                      {t.name}
+                      <span className="nav-item-icon">{toolIcon(t.to, <FileText size={15} />)}</span>{t.name}
                     </NavLink>
                   ))}
                 </div>
@@ -136,7 +140,7 @@ export default function Navbar() {
                   <div className="dropdown-category-title">VIDEO TOOLS</div>
                   {videoTools.map(t => (
                     <Link key={t.to} to={t.to} onClick={close} className="nav-dropdown-item">
-                      {t.name}
+                      <span className="nav-item-icon"><Video size={15} /></span>{t.name}
                     </Link>
                   ))}
                 </div>
@@ -287,7 +291,9 @@ export default function Navbar() {
           transform: rotate(180deg);
         }
         .nav-dropdown-item {
-          display: block;
+          display: flex;
+          align-items: center;
+          gap: 8px;
           padding: 8px 12px;
           border-radius: 6px;
           color: var(--text-primary);
@@ -427,6 +433,7 @@ export default function Navbar() {
           font-size: 14px;
           min-height: 48px;
         }
+        .nav-item-icon { display: inline-flex; flex: 0 0 18px; justify-content: center; color: var(--accent-primary); }
         .nav-dropdown-item:hover {
           background: var(--bg-tertiary, #1F2937);
         }

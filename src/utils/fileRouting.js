@@ -48,6 +48,9 @@ const TOOLS = {
   'repeat-video': { route: '/repeat-video', toolId: 'repeat-video', label: 'Repeat Video', hint: 'Loop a clip N times' },
 
   'word-to-pdf': { route: '/word-to-pdf', toolId: 'word-to-pdf', label: 'Word to PDF', hint: 'Convert a .docx document' },
+  'video-converter': { route: '/video-converter', toolId: 'video-converter', label: 'Video Converter', hint: 'Any format to MP4, MOV, WebM or MKV' },
+  'remove-background': { route: '/tools/remove-background', toolId: 'remove-background', label: 'Remove Background', hint: 'Transparent or white background' },
+  'ocr-image-to-text': { route: '/tools/ocr-image-to-text', toolId: 'ocr-image-to-text', label: 'OCR Image to Text', hint: 'Extract editable text' },
   'create-zip': { route: '/tools/create-zip', toolId: 'create-zip', label: 'Create ZIP', hint: 'Bundle these files into one archive' },
   'extract-zip': { route: '/tools/extract-zip', toolId: 'extract-zip', label: 'Extract ZIP', hint: 'Open this archive' },
   share: { route: '/share', toolId: 'share', label: 'Share Directly', hint: 'Send peer-to-peer, no uploads' },
@@ -105,20 +108,20 @@ export function suggestTools(files, detectedKinds = null) {
 
   if (pdfs && pdfs === list.length) {
     options = pdfs >= 2
-      ? pick(['merge-pdf', 'compress-pdf', 'pdf-to-jpg', 'split-pdf', 'share'])
-      : pick(['compress-pdf', 'split-pdf', 'pdf-to-jpg', 'protect-pdf', 'sign-pdf', 'pdf-to-word', 'share'])
+      ? pick(['merge-pdf', 'compress-pdf', 'split-pdf', 'pdf-to-jpg', 'resize-pdf', 'crop-pdf', 'rotate-pdf', 'share', 'create-zip'])
+      : pick(['compress-pdf', 'split-pdf', 'pdf-to-jpg', 'resize-pdf', 'crop-pdf', 'rotate-pdf', 'number-pdf', 'watermark-pdf', 'protect-pdf', 'unlock-pdf', 'sign-pdf', 'pdf-to-word', 'share'])
   } else if (images && images === list.length && !videos) {
     options = heic === images
-      ? pick(['heic-to-jpg', 'compress', 'resize', 'share'])
+      ? pick(['heic-to-jpg', 'compress', 'resize', 'convert', 'remove-background', 'ocr-image-to-text', 'share'])
       : images >= 2
-        ? pick(['image-to-pdf', 'compress', 'resize', 'convert', 'share'])
-        : pick(['compress', 'resize', 'convert', 'image-to-pdf', 'passport-photo', 'share'])
+        ? pick(['image-to-pdf', 'compress', 'resize', 'convert', 'remove-background', 'ocr-image-to-text', 'share', 'create-zip'])
+        : pick(['compress', 'resize', 'convert', 'image-to-pdf', 'passport-photo', 'jpg-to-pdf', 'png-to-pdf', 'remove-background', 'ocr-image-to-text', 'share'])
   } else if (videos && videos === list.length && !pdfs && !images) {
     options = videos >= 2
-      ? pick(['merge-video', 'compress-video', 'trim-video', 'share'])
+      ? pick(['merge-video', 'video-converter', 'compress-video', 'trim-video', 'share', 'create-zip'])
       : mov === videos
-        ? pick(['mov-to-mp4', 'compress-video', 'mp4-to-mp3', 'trim-video', 'share'])
-        : pick(['compress-video', 'trim-video', 'mp4-to-mp3', 'repeat-video', 'share'])
+        ? pick(['video-converter', 'mov-to-mp4', 'compress-video', 'trim-video', 'mp4-to-mp3', 'mov-to-mp3', 'share'])
+        : pick(['video-converter', 'compress-video', 'trim-video', 'mp4-to-mp3', 'repeat-video', 'share'])
   } else if (docs && docs === list.length) {
     options = pick(['word-to-pdf', 'share'])
   } else if (audio && audio === list.length) {

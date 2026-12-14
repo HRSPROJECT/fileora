@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Search, CornerDownLeft, Sparkles } from 'lucide-react'
+import { Search, CornerDownLeft, Sparkles, FileText, Image as ImageIcon, Video, Archive, Wrench } from 'lucide-react'
 import { tools } from '../../../data/tools'
 import { recordToolUse } from '../../../utils/recentTools'
 import { videoIntentHref } from '../../../utils/videoFormats'
 
+const iconForCategory = (category) => category === 'image' ? <ImageIcon size={18} /> : category === 'video' || category === 'audio' ? <Video size={18} /> : category === 'pdf' ? <FileText size={18} /> : category === 'archive' ? <Archive size={18} /> : <Wrench size={18} />
 const compact = (tool) => ({
+  icon: iconForCategory(tool.category),
   href: tool.legacyHref || `/tools/${tool.slug}`,
   category: tool.category,
   title: tool.title,
