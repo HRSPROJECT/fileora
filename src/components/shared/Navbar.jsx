@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { Menu, X, Sun, Moon, Search, ChevronDown, Wrench } from 'lucide-react'
 import { tools as catalogTools } from '../../data/tools'
@@ -178,7 +179,7 @@ export default function Navbar() {
         </button>
       </nav>
 
-      {open && (
+      {open && typeof document !== 'undefined' && createPortal((
         <>
         <button type="button" className="mobile-menu-backdrop" aria-label="Close navigation menu" onClick={close} />
         <div className="mobile-drawer mobile-drawer-scrollable">
@@ -224,7 +225,7 @@ export default function Navbar() {
           </a>
         </div>
         </>
-      )}
+      ), document.body)}
       <style>{`
         .site-header-sticky {
           position: sticky;
