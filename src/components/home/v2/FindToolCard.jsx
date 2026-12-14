@@ -244,7 +244,7 @@ export default function FindToolCard() {
 
       <div className="fx-panel-foot">
         <span>{allTools.length} tools</span>
-        <span>4 categories</span>
+        <span>{new Set(allTools.map((tool) => tool.category)).size} categories</span>
         <span>Works offline</span>
         <kbd>⌘K</kbd>
       </div>

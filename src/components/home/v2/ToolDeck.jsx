@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowUpRight } from 'lucide-react'
 import { tools } from '../../../data/tools'
+import { TOOL_CATEGORIES } from '../../../utils/toolCategories'
 import { recordToolUse } from '../../../utils/recentTools'
 
 const FEATURED = [
@@ -17,32 +18,33 @@ const FEATURED = [
 
 const TABS = [
   { id: 'popular', label: 'Popular', blurb: 'The eight tools people reach for most, in one place.' },
-  { id: 'pdf', label: 'PDF', blurb: 'Merge, split, compress, sign and secure documents.' },
-  { id: 'image', label: 'Images', blurb: 'Compress, convert, resize and crop photos.' },
-  { id: 'video', label: 'Video', blurb: 'Trim, merge, convert and pull audio from video.' },
-  { id: 'extra', label: 'More', blurb: 'Scan paper or send a file straight to another device.' },
+  ...TOOL_CATEGORIES.map((c) => ({ id: c.id, label: c.label, blurb: `${c.label} tools that run locally in this tab.` })),
 ]
 
-const byHref = new Map(tools.map((tool) => [tool.href, tool]))
-
-const COUNTS = tools.reduce((acc, tool) => {
-  acc[tool.category] = (acc[tool.category] || 0) + 1
-  return acc
-}, {})
-
-const countFor = (id) => {
-  if (id === 'popular') return FEATURED.length
-  return COUNTS[id] || 0
-}
 
 export default function ToolDeck() {
   const navigate = useNavigate()
   const [active, setActive] = useState('popular')
+  const [query, setQuery] = useState('')
+  const [expanded, setExpanded] = useState(false)
+  const [registryTools, setRegistryTools] = useState([])
 
-  const rows = useMemo(() => {
-    if (active === 'popular') return FEATURED.map((href) => byHref.get(href)).filter(Boolean)
-    return tools.filter((tool) => tool.category === active)
-  }, [active])
+  useEffect(() => {
+    let cancelled = false
+    import('../../../registry/search-index.json').then(({ default: index }) => { if (!cancelled) setRegistryTools(index.map((tool) => ({ href: tool.legacyHref || `/tools/${tool.slug}`, category: tool.category, title: tool.title, description: tool.shortDesc, formats: tool.acceptedMimes.join(' · ') }))) }).catch(() => {})
+    return () => { cancelled = true }
+  }, [])
+
+  const allTools = useMemo(() => [...tools, ...registryTools].filter((tool, index, list) => list.findIndex((item) => item.href === tool.href) === index), [registryTools])
+  const byHref = useMemo(() => new Map(allTools.map((tool) => [tool.href, tool])), [allTools])
+  const countFor = (id) => (id === 'popular' ? FEATURED.length : allTools.filter((tool) => tool.category === id).length)
+
+  const allRows = useMemo(() => {
+    const rows = active === 'popular' ? FEATURED.map((href) => byHref.get(href)).filter(Boolean) : allTools.filter((tool) => tool.category === active)
+    const q = query.trim().toLowerCase()
+    return q ? rows.filter((tool) => `${tool.title} ${tool.href} ${tool.description || ''}`.toLowerCase().includes(q)) : rows
+  }, [active, allTools, byHref, query])
+  const rows = expanded || query ? allRows : allRows.slice(0, 12)
 
   const tab = TABS.find((item) => item.id === active) || TABS[0]
 
@@ -87,7 +89,8 @@ export default function ToolDeck() {
           aria-labelledby={`fx-tab-${active}`}
         >
           <div className="fx-folder-meta">
-            <span className="fx-folder-count">{String(rows.length).padStart(2, '0')}</span>
+            <input className="fx-deck-filter" value={query} onChange={(e) => { setQuery(e.target.value); setExpanded(false) }} placeholder="Filter this category..." aria-label="Filter tools" />
+            <span className="fx-folder-count">{String(allRows.length).padStart(2, '0')}</span>
             <p>{tab.blurb}</p>
             <span className="fx-folder-note"><i aria-hidden="true" /> On-device only</span>
           </div>
@@ -110,6 +113,8 @@ export default function ToolDeck() {
               </button>
             ))}
           </div>
+          {!expanded && allRows.length > 12 && <button type="button" className="fx-deck-more" onClick={() => setExpanded(true)}>Show all {allRows.length} in this category</button>}
+          <a className="fx-deck-more" href={`/tools?category=${active === 'popular' ? 'all' : active}`}>Open full directory →</a>
         </div>
       </div>
     </section>

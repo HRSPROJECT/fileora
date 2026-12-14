@@ -1,5 +1,6 @@
 import { Link, useLocation } from 'react-router-dom'
 import { VIDEO_CONVERTER_LINKS } from '../../utils/videoFormats'
+import { TOOL_CATEGORIES } from '../../utils/toolCategories'
 
 export default function Footer() {
   const location = useLocation()

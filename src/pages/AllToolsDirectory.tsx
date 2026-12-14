@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
 import Navbar from '../components/shared/Navbar'
 import { toolsRegistry } from '../registry/tools-registry'
 
 const CATEGORIES = ['all','pdf','image','video','audio','ai','dev','data','text','security','design','archive','utilities'] as const
 export default function AllToolsDirectory() {
-  const [category, setCategory] = useState<(typeof CATEGORIES)[number]>('all')
+  const [searchParams] = useSearchParams()
+  const initialCategory = (CATEGORIES as readonly string[]).includes(searchParams.get('category') || '') ? (searchParams.get('category') as (typeof CATEGORIES)[number]) : 'all'
+  const [category, setCategory] = useState<(typeof CATEGORIES)[number]>(initialCategory)
   const [query, setQuery] = useState('')
   const counts = useMemo(() => Object.fromEntries(CATEGORIES.map((c) => [c, c === 'all' ? toolsRegistry.length : toolsRegistry.filter((t) => t.category === c).length])), [])
   const filtered = toolsRegistry.filter((tool) => (category === 'all' || tool.category === category) && `${tool.title} ${tool.slug} ${tool.shortDesc}`.toLowerCase().includes(query.toLowerCase()))

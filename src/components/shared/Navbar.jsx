@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { Menu, X, Sun, Moon, Search, Video, FileText, Image as ImageIcon } from 'lucide-react'
+import { Menu, X, Sun, Moon, Search, Video, FileText, Image as ImageIcon, Wrench } from 'lucide-react'
 import { tools as catalogTools } from '../../data/tools'
 import { useTheme } from '../../context/ThemeContext'
 import { WorkflowBackBar } from './ContinueWithPanel'
 import { VIDEO_CONVERTER_LINKS } from '../../utils/videoFormats'
+import { TOOL_CATEGORIES } from '../../utils/toolCategories'
 import { openToolPalette } from '../../utils/palette'
 
 function Logo() {
@@ -40,6 +41,19 @@ export default function Navbar() {
   }
 
   const [showDropdown, setShowDropdown] = useState(false)
+  const [megaCategory, setMegaCategory] = useState('ai')
+  const [registryTools, setRegistryTools] = useState([])
+
+  useEffect(() => {
+    if (!showDropdown || registryTools.length) return undefined
+    let cancelled = false
+    import('../../registry/search-index.json').then(({ default: index }) => { if (!cancelled) setRegistryTools(index) }).catch(() => {})
+    return () => { cancelled = true }
+  }, [showDropdown, registryTools.length])
+
+  const megaTools = useMemo(() => [...catalogTools, ...registryTools.map((tool) => ({ href: tool.legacyHref || `/tools/${tool.slug}`, category: tool.category, title: tool.title }))].filter((tool, index, list) => list.findIndex((item) => item.href === tool.href) === index), [registryTools])
+  const megaCounts = useMemo(() => Object.fromEntries(TOOL_CATEGORIES.map((c) => [c.id, megaTools.filter((t) => t.category === c.id).length])), [megaTools])
+  const megaCategoryTools = megaTools.filter((t) => t.category === megaCategory).slice(0, 18)
 
   const imageTools = [
     { name: 'Image Compressor', to: '/compress' },
@@ -109,47 +123,29 @@ export default function Navbar() {
             </a>
             
             {showDropdown && (
-              <div className="dropdown-menu-premium">
-                <div>
-                  <div className="dropdown-category-title">IMAGE TOOLS</div>
-                  {imageTools.map(t => (
-                    <NavLink 
-                      key={t.to} 
-                      to={t.to} 
-                      onClick={close}
-                      className={({ isActive }) => `nav-dropdown-item${isActive ? ' active' : ''}`}
-                    >
-                      <span className="nav-item-icon">{toolIcon(t.to, <ImageIcon size={15} />)}</span>{t.name}
-                    </NavLink>
+              <div className="dropdown-menu-premium mega-menu">
+                <div className="mega-rail">
+                  {TOOL_CATEGORIES.map((cat) => (
+                    <button key={cat.id} type="button" className={`mega-tab${megaCategory === cat.id ? ' is-active' : ''}`} onMouseEnter={() => setMegaCategory(cat.id)} onClick={() => setMegaCategory(cat.id)}>
+                      <span>{cat.label}</span><small>{megaCounts[cat.id] || 0}</small>
+                    </button>
                   ))}
                 </div>
-                <div>
-                  <div className="dropdown-category-title">PDF TOOLS</div>
-                  {pdfTools.map(t => (
-                    <NavLink 
-                      key={t.to} 
-                      to={t.to} 
-                      onClick={close}
-                      className={({ isActive }) => `nav-dropdown-item${isActive ? ' active' : ''}`}
-                    >
-                      <span className="nav-item-icon">{toolIcon(t.to, <FileText size={15} />)}</span>{t.name}
-                    </NavLink>
-                  ))}
+                <div className="mega-panel">
+                  <div className="mega-grid">
+                    {megaCategoryTools.map((t) => (
+                      <Link key={t.href} to={t.href} onClick={close} className="nav-dropdown-item">
+                        <span className="nav-item-icon">{toolIcon(t.href, <Wrench size={15} />)}</span>{t.title}
+                      </Link>
+                    ))}
+                  </div>
+                  <Link to={`/tools?category=${megaCategory}`} onClick={close} className="mega-all">View all {megaCounts[megaCategory] || 0} {megaCategory} tools →</Link>
                 </div>
-                <div>
-                  <div className="dropdown-category-title">VIDEO TOOLS</div>
-                  {videoTools.map(t => (
-                    <Link key={t.to} to={t.to} onClick={close} className="nav-dropdown-item">
-                      <span className="nav-item-icon"><Video size={15} /></span>{t.name}
-                    </Link>
-                  ))}
-                </div>
-                <Link to="/tools" onClick={close} className="nav-dropdown-item" style={{ gridColumn: '1 / -1', fontWeight: 700, borderTop: '1px solid var(--border-color)', marginTop: '8px', paddingTop: '12px' }}>Browse all tools →</Link>
               </div>
             )}
           </div>
 
-          <NavLink className="nav-link" to="/tools">Browse All Tools</NavLink>
+          <NavLink className="nav-link" to="/workflows">Workflows</NavLink>
           <NavLink className="nav-link" to="/scanner">
             AI Scanner
           </NavLink>
@@ -315,6 +311,14 @@ export default function Navbar() {
           text-decoration: none;
           min-height: 48px;
         }
+        .mega-menu { grid-template-columns: 210px minmax(0, 1fr) !important; width: min(860px, calc(100vw - 32px)); }
+        .mega-rail { display: flex; flex-direction: column; gap: 4px; max-height: 520px; overflow-y: auto; }
+        .mega-tab { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 8px; border: 1px solid transparent; background: transparent; color: var(--text-primary); cursor: pointer; text-align: left; font-weight: 600; }
+        .mega-tab small { color: var(--text-secondary); font-weight: 700; }
+        .mega-tab.is-active { background: var(--bg-tertiary); border-color: var(--border-color); }
+        .mega-panel { min-width: 0; }
+        .mega-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; }
+        .mega-all { display: block; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border-color); font-weight: 700; color: var(--accent-primary); text-decoration: none; }
         .dropdown-menu-premium {
           position: absolute;
           top: 100%;
