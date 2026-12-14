@@ -66,6 +66,16 @@ const Control = ({ control, value, onChange }: { control: ControlField; value: u
   )
 }
 
+const UNIT_GROUPS: Record<string, { id: string; label: string; factor: number }[]> = {
+  length: [{id:'mm',label:'Millimeter',factor:0.001},{id:'cm',label:'Centimeter',factor:0.01},{id:'m',label:'Meter',factor:1},{id:'km',label:'Kilometer',factor:1000},{id:'in',label:'Inch',factor:0.0254},{id:'ft',label:'Foot',factor:0.3048},{id:'yd',label:'Yard',factor:0.9144},{id:'mi',label:'Mile',factor:1609.344}],
+  weight: [{id:'mg',label:'Milligram',factor:0.000001},{id:'g',label:'Gram',factor:0.001},{id:'kg',label:'Kilogram',factor:1},{id:'t',label:'Metric ton',factor:1000},{id:'oz',label:'Ounce',factor:0.0283495},{id:'lb',label:'Pound',factor:0.453592},{id:'st',label:'Stone',factor:6.35029},{id:'ct',label:'Carat',factor:0.0002}],
+  data: [{id:'b',label:'Byte',factor:1},{id:'kb',label:'Kilobyte',factor:1000},{id:'kib',label:'Kibibyte',factor:1024},{id:'mb',label:'Megabyte',factor:1e6},{id:'mib',label:'Mebibyte',factor:1048576},{id:'gb',label:'Gigabyte',factor:1e9},{id:'gib',label:'Gibibyte',factor:1073741824},{id:'tb',label:'Terabyte',factor:1e12}],
+  speed: [{id:'mps',label:'Meter/second',factor:1},{id:'kph',label:'Kilometer/hour',factor:0.277778},{id:'mph',label:'Mile/hour',factor:0.44704},{id:'knot',label:'Knot',factor:0.514444},{id:'fps',label:'Foot/second',factor:0.3048},{id:'mach',label:'Mach',factor:343}],
+  area: [{id:'mm2',label:'Square millimeter',factor:0.000001},{id:'cm2',label:'Square centimeter',factor:0.0001},{id:'m2',label:'Square meter',factor:1},{id:'km2',label:'Square kilometer',factor:1e6},{id:'in2',label:'Square inch',factor:0.00064516},{id:'ft2',label:'Square foot',factor:0.092903},{id:'yd2',label:'Square yard',factor:0.836127},{id:'acre',label:'Acre',factor:4046.86}],
+  time: [{id:'ms',label:'Millisecond',factor:0.001},{id:'s',label:'Second',factor:1},{id:'min',label:'Minute',factor:60},{id:'h',label:'Hour',factor:3600},{id:'day',label:'Day',factor:86400},{id:'week',label:'Week',factor:604800}],
+  temperature: [{id:'c',label:'Celsius',factor:1},{id:'f',label:'Fahrenheit',factor:1},{id:'k',label:'Kelvin',factor:1},{id:'r',label:'Rankine',factor:1},{id:'re',label:'Réaumur',factor:1}],
+}
+
 function OutputPreview({ output }: { output: Output }) {
   const [url, setUrl] = useState('')
   const [text, setText] = useState('')
@@ -97,9 +107,11 @@ export default function DynamicToolRunner({ tool, initialFiles = [] }: RunnerPro
   const [progress, setProgress] = useState(0)
   const [textInput, setTextInput] = useState(tool.sampleInput || '')
   const [textOutput, setTextOutput] = useState('')
+  const [unitFrom, setUnitFrom] = useState(String(tool.presetParams?.from || 'm'))
+  const [unitTo, setUnitTo] = useState(String(tool.presetParams?.to || 'cm'))
   const related = useMemo(() => relatedTools(tool), [tool])
 
-  useEffect(() => setValues(initialValues(tool)), [tool])
+  useEffect(() => { setValues(initialValues(tool)); setUnitFrom(String(tool.presetParams?.from || 'm')); setUnitTo(String(tool.presetParams?.to || 'cm')) }, [tool])
 
   useEffect(() => {
     const handedOff = pipelineStore.takeHandoff(tool.slug)
@@ -118,7 +130,8 @@ export default function DynamicToolRunner({ tool, initialFiles = [] }: RunnerPro
     if (tool.engine !== 'pure-ts') return
     try {
       const { runPureTsTool } = await import('../engines/pureTsEngine')
-      const result = await runPureTsTool(tool, values, textInput)
+      const unitParams = tool.operation === 'unit' ? (() => { const group = UNIT_GROUPS[String(tool.presetParams?.group || 'length')] || UNIT_GROUPS.length; const fromUnit = group.find((u) => u.id === unitFrom) || group[0]; const toUnit = group.find((u) => u.id === unitTo) || group[1]; return { group: String(tool.presetParams?.group || 'length'), from: fromUnit.id, to: toUnit.id, factor: fromUnit.factor / Math.max(toUnit.factor, 1e-12) } })() : {}
+      const result = await runPureTsTool(tool, { ...values, ...unitParams }, textInput)
       setTextOutput(result)
       setError('')
       pipelineStore.set({ sourceToolId: tool.id, blobs: [new Blob([result], { type: 'text/plain' })], names: [`${tool.slug}.txt`], mimeType: 'text/plain' })
@@ -126,7 +139,7 @@ export default function DynamicToolRunner({ tool, initialFiles = [] }: RunnerPro
       setTextOutput('')
       setError(err instanceof Error ? err.message : 'Could not run this tool.')
     }
-  }, [tool, values, textInput])
+  }, [tool, values, textInput, unitFrom, unitTo])
 
   useEffect(() => {
     if (tool.engine !== 'pure-ts' || variant === 'live-generator') return undefined
@@ -140,6 +153,7 @@ export default function DynamicToolRunner({ tool, initialFiles = [] }: RunnerPro
   }, [tool.slug])
 
   const swap = () => {
+    if (tool.operation === 'unit') { setUnitFrom(unitTo); setUnitTo(unitFrom); return }
     if (tool.operation === 'format-convert') {
       const from = String(tool.presetParams?.from || ''); const to = String(tool.presetParams?.to || '')
       if (from && to) { navigate(`/tools/${to}-to-${from}`); return }
@@ -159,7 +173,8 @@ export default function DynamicToolRunner({ tool, initialFiles = [] }: RunnerPro
     try {
       if (tool.engine === 'pure-ts') {
         const { runPureTsTool } = await import('../engines/pureTsEngine')
-        const result = await runPureTsTool(tool, values, textInput)
+        const unitParams = tool.operation === 'unit' ? (() => { const group = UNIT_GROUPS[String(tool.presetParams?.group || 'length')] || UNIT_GROUPS.length; const fromUnit = group.find((u) => u.id === unitFrom) || group[0]; const toUnit = group.find((u) => u.id === unitTo) || group[1]; return { group: String(tool.presetParams?.group || 'length'), from: fromUnit.id, to: toUnit.id, factor: fromUnit.factor / Math.max(toUnit.factor, 1e-12) } })() : {}
+      const result = await runPureTsTool(tool, { ...values, ...unitParams }, textInput)
         setTextOutput(result)
         pipelineStore.set({ sourceToolId: tool.id, blobs: [new Blob([result], { type: 'text/plain' })], names: [`${tool.slug}.txt`], mimeType: 'text/plain' })
       } else if (tool.engine === 'media-worker') {
@@ -213,9 +228,9 @@ export default function DynamicToolRunner({ tool, initialFiles = [] }: RunnerPro
         {tool.engine === 'pure-ts' ? (
           variant === 'unit-converter' ? (
             <div className="registry-unit-card">
-              <label className="registry-control"><span>From {String(tool.presetParams?.from || '').toUpperCase()}</span><input type="number" inputMode="decimal" value={textInput} onChange={(event) => setTextInput(event.target.value)} aria-label="Input value" /></label>
-              <button type="button" className="btn btn-secondary" onClick={swap}><ArrowLeftRight size={16} /> Swap</button>
-              <div className="registry-unit-result"><span>To {String(tool.presetParams?.to || '').toUpperCase()}</span><strong>{textOutput || '—'}</strong></div>
+              <label className="registry-control"><span>From</span><input type="number" inputMode="decimal" value={textInput} onChange={(event) => setTextInput(event.target.value)} aria-label="Input value" /><select value={unitFrom} onChange={(event) => setUnitFrom(event.target.value)} aria-label="From unit">{(UNIT_GROUPS[String(tool.presetParams?.group || 'length')] || UNIT_GROUPS.length).map((u) => <option key={u.id} value={u.id}>{u.label}</option>)}</select></label>
+              <button type="button" className="btn btn-secondary" onClick={swap}><ArrowLeftRight size={16} /> ⇄</button>
+              <div className="registry-unit-result"><span>To</span><select value={unitTo} onChange={(event) => setUnitTo(event.target.value)} aria-label="To unit">{(UNIT_GROUPS[String(tool.presetParams?.group || 'length')] || UNIT_GROUPS.length).map((u) => <option key={u.id} value={u.id}>{u.label}</option>)}</select><strong>{textOutput || '—'}</strong>{textOutput && <button type="button" className="btn btn-secondary" onClick={() => navigator.clipboard?.writeText(textOutput)}>Copy Result</button>}</div>
             </div>
           ) : variant === 'color-studio' ? (
             <div>

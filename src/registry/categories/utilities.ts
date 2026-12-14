@@ -58,6 +58,7 @@ const convertTool = (group: typeof groups[number], from: Unit, to: Unit): ToolDe
     inputMode: 'text',
     sampleInput: group.temp ? (from.id === 'c' ? '0' : from.id === 'f' ? '32' : '273.15') : '1',
     presetParams: { group: group.id, from: from.id, to: to.id, factor: from.factor / to.factor },
+    hideFromDrawer: true,
     controlsSchema: [],
     acceptedMimes: ['text/plain'],
     relatedSlugs: [],
@@ -76,3 +77,26 @@ export const utilityTools: ToolDefinition[] = groups.flatMap((group) =>
     ? group.units.flatMap((from) => group.units.filter((to) => to.id !== from.id).map((to) => convertTool(group, from, to)))
     : group.units.flatMap((from) => group.units.filter((to) => to.id !== from.id).map((to) => convertTool(group, from, to)))
 )
+
+
+const flagship = (id: string, title: string, operation: string, presetParams: Record<string, unknown>, sampleInput = '1'): ToolDefinition => defineTool({
+  id, slug: id, title, shortDesc: title + ' — instant two-way calculator.', category: id === 'data-storage-converter' ? 'data' : 'utilities',
+  engine: 'pure-ts', operation, inputMode: 'text', uiVariant: 'unit-converter', sampleInput, presetParams,
+  controlsSchema: [], acceptedMimes: ['text/plain'], relatedSlugs: [],
+  seo: { metaTitle: `${title} — Fileora`, metaDescription: `${title} with instant two-way conversion.`, howToSteps: ['Enter a value', 'Swap units if needed', 'Copy the result'], faqs: [{ q: 'Is it instant?', a: 'Yes, results update as you type.' }], specs: { calculator: 'two-way' } },
+})
+export const flagshipUtilityTools: ToolDefinition[] = [
+  flagship('length-converter', 'Length & Distance Converter', 'unit', { group: 'length', from: 'm', to: 'cm', factor: 100 }),
+  flagship('weight-converter', 'Weight & Mass Converter', 'unit', { group: 'weight', from: 'kg', to: 'g', factor: 1000 }),
+  flagship('data-storage-converter', 'Data Storage Converter', 'unit', { group: 'data', from: 'mb', to: 'mib', factor: 1e6 / 1048576 }),
+  flagship('temperature-converter', 'Temperature Converter', 'unit', { group: 'temperature', from: 'c', to: 'f' }, '0'),
+  flagship('speed-converter', 'Speed Converter', 'unit', { group: 'speed', from: 'mps', to: 'kph', factor: 3.6 }),
+  flagship('time-converter', 'Time & Duration Converter', 'unit', { group: 'time', from: 'min', to: 's', factor: 60 }),
+  flagship('area-converter', 'Area Converter', 'unit', { group: 'area', from: 'm2', to: 'ft2', factor: 1 / 0.092903 }),
+  flagship('percentage-calculator', 'Percentage & Discount Calculator', 'percent', {}, '20'),
+  flagship('aspect-ratio-calculator', 'Aspect Ratio & Screen Resolution Calculator', 'aspect', {}, '16:9'),
+  flagship('unix-timestamp-converter', 'Unix Timestamp & Timezone Converter', 'timestamp', {}, '1700000000'),
+  flagship('age-calculator', 'Age & Date Difference Calculator', 'age', {}, '2000-01-01'),
+  flagship('bitrate-calculator', 'Bitrate & Bandwidth Calculator', 'bitrate', {}, '100'),
+]
+utilityTools.push(...flagshipUtilityTools)

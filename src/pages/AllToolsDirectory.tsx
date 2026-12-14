@@ -10,14 +10,16 @@ export default function AllToolsDirectory() {
   const initialCategory = (CATEGORIES as readonly string[]).includes(searchParams.get('category') || '') ? (searchParams.get('category') as (typeof CATEGORIES)[number]) : 'all'
   const [category, setCategory] = useState<(typeof CATEGORIES)[number]>(initialCategory)
   const [query, setQuery] = useState('')
+  const [showPermutations, setShowPermutations] = useState(false)
   const counts = useMemo(() => Object.fromEntries(CATEGORIES.map((c) => [c, c === 'all' ? toolsRegistry.length : toolsRegistry.filter((t) => t.category === c).length])), [])
-  const filtered = toolsRegistry.filter((tool) => (category === 'all' || tool.category === category) && `${tool.title} ${tool.slug} ${tool.shortDesc}`.toLowerCase().includes(query.toLowerCase()))
+  const filtered = toolsRegistry.filter((tool) => (showPermutations || !tool.hideFromDrawer) && (category === 'all' || tool.category === category) && `${tool.title} ${tool.slug} ${tool.shortDesc}`.toLowerCase().includes(query.toLowerCase()))
   return (
     <div className="app-shell"><Navbar />
       <Helmet><title>All Tools — Fileora</title><meta name="description" content="Browse all Fileora client-side tools." /><link rel="canonical" href="https://fileora.tech/tools" /></Helmet>
       <main className="tool-main container">
         <h1>All Fileora Tools</h1><p>{toolsRegistry.length} tools, 100% client-side.</p>
         <input className="hv-search-input" style={{ width: '100%', margin: '16px 0' }} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Filter tools..." aria-label="Filter tools" />
+        <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12 }}><input type="checkbox" checked={showPermutations} onChange={(e) => setShowPermutations(e.target.checked)} /> Show all format permutations</label>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16 }}>{CATEGORIES.map((c) => <button key={c} type="button" className={`btn ${category === c ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setCategory(c)}>{c.toUpperCase()} ({counts[c]})</button>)}</div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(240px,1fr))', gap: 12 }}>
           {filtered.map((tool) => <Link key={tool.slug} to={tool.legacyHref || `/tools/${tool.slug}`} className="card" style={{ padding: 16, textDecoration: 'none' }}><strong>{tool.title}</strong><p>{tool.shortDesc}</p><small>{tool.category} · {tool.engine}</small></Link>)}

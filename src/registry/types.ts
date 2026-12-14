@@ -47,5 +47,6 @@ export interface ToolDefinition {
   seo: ToolSEO
   /** Existing React route while a tool is being migrated into the registry. */
   legacyHref?: string
+  hideFromDrawer?: boolean
   searchHidden?: boolean
 }

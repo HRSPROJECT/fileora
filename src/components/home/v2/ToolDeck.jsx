@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeftRight, ArrowUpRight, Archive, FileText, Film, Image as ImageIcon, KeyRound, Palette, Shuffle, Sparkles, Type, Wrench } from 'lucide-react'
+import { ArrowLeftRight, ArrowUpRight, Archive, Clock, FileText, Film, Gauge, HardDrive, Image as ImageIcon, KeyRound, Palette, Percent, Ruler, Scale, Shuffle, Sparkles, Thermometer, Type, Wrench } from 'lucide-react'
 import { tools } from '../../../data/tools'
 import { TOOL_CATEGORIES } from '../../../utils/toolCategories'
 import { recordToolUse } from '../../../utils/recentTools'
@@ -31,7 +31,7 @@ export default function ToolDeck() {
 
   useEffect(() => {
     let cancelled = false
-    import('../../../registry/search-index.json').then(({ default: index }) => { if (!cancelled) setRegistryTools(index.map((tool) => ({ href: tool.legacyHref || `/tools/${tool.slug}`, category: tool.category, title: tool.title, description: tool.shortDesc, formats: tool.acceptedMimes.join(' · ') }))) }).catch(() => {})
+    import('../../../registry/search-index.json').then(({ default: index }) => { if (!cancelled) setRegistryTools(index.map((tool) => ({ href: tool.legacyHref || `/tools/${tool.slug}`, category: tool.category, title: tool.title, description: tool.shortDesc, hideFromDrawer: tool.hideFromDrawer, formats: tool.acceptedMimes.join(' · ') }))) }).catch(() => {})
     return () => { cancelled = true }
   }, [])
 
@@ -44,9 +44,9 @@ export default function ToolDeck() {
     const q = query.trim().toLowerCase()
     return q ? rows.filter((tool) => `${tool.title} ${tool.href} ${tool.description || ''}`.toLowerCase().includes(q)) : rows
   }, [active, allTools, byHref, query])
-  const primaryUnitSlugs = ['unit-length-m-to-cm', 'unit-weight-kg-to-g', 'unit-data-mb-to-gb', 'unit-temperature-c-to-f', 'unit-speed-mps-to-kph', 'unit-time-min-to-s']
-  const rows = expanded || query ? allRows : active === 'utilities' ? primaryUnitSlugs.map((slug) => allRows.find((tool) => tool.href.endsWith(slug) || tool.href.includes(slug))).filter(Boolean) : allRows.slice(0, 12)
-  const iconFor = (tool) => tool.icon || (tool.category === 'pdf' ? <FileText size={18} /> : tool.category === 'image' ? <ImageIcon size={18} /> : tool.category === 'video' || tool.category === 'audio' ? <Film size={18} /> : tool.category === 'archive' ? <Archive size={18} /> : tool.category === 'ai' ? <Sparkles size={18} /> : tool.category === 'security' ? <KeyRound size={18} /> : tool.category === 'design' ? <Palette size={18} /> : tool.category === 'text' ? <Type size={18} /> : tool.category === 'dev' || tool.category === 'data' ? <Shuffle size={18} /> : <Wrench size={18} />)
+  const visibleRows = expanded || query ? allRows : allRows.filter((tool) => !tool.hideFromDrawer)
+  const rows = expanded || query ? allRows : visibleRows.slice(0, 24)
+  const iconFor = (tool) => tool.icon || (() => { const slug = tool.href || ''; if (slug.includes('length')) return <Ruler size={18} />; if (slug.includes('weight')) return <Scale size={18} />; if (slug.includes('data-storage') || slug.includes('unit-data')) return <HardDrive size={18} />; if (slug.includes('temperature')) return <Thermometer size={18} />; if (slug.includes('speed')) return <Gauge size={18} />; if (slug.includes('time-converter') || slug.includes('unit-time')) return <Clock size={18} />; if (slug.includes('percentage')) return <Percent size={18} />; return null })() || (tool.category === 'pdf' ? <FileText size={18} /> : tool.category === 'image' ? <ImageIcon size={18} /> : tool.category === 'video' || tool.category === 'audio' ? <Film size={18} /> : tool.category === 'archive' ? <Archive size={18} /> : tool.category === 'ai' ? <Sparkles size={18} /> : tool.category === 'security' ? <KeyRound size={18} /> : tool.category === 'design' ? <Palette size={18} /> : tool.category === 'text' ? <Type size={18} /> : tool.category === 'dev' || tool.category === 'data' ? <Shuffle size={18} /> : <Wrench size={18} />)
 
   const tab = TABS.find((item) => item.id === active) || TABS[0]
 
@@ -110,7 +110,7 @@ export default function ToolDeck() {
                   {iconFor(tool)}
                 </span>
                 <span className="fx-tool-name">{tool.title}</span>
-                <span className="fx-tool-meta">{tool.formats || tool.description}</span>
+                <span className="fx-tool-meta">{tool.category === 'utilities' ? 'LIVE CALC' : String(tool.formats || '').includes('text/plain') ? 'INSTANT' : tool.formats || tool.description}</span>
                 <ArrowUpRight size={16} aria-hidden="true" className="fx-tool-arrow" />
               </button>
             ))}

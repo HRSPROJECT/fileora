@@ -139,7 +139,10 @@ export const runOperation = async (operation: string, params: Record<string, unk
   if (operation === 'css-minify') return input.replace(/\s+/g,' ').replace(/\s*([{}:;,])\s*/g,'$1').trim()
   if (operation === 'contrast') {
     const [a,b] = input.trim().split(/\s+/); const lum=(hex:string)=>{const n=parseInt(hex.replace('#',''),16);const c=[(n>>16)&255,(n>>8)&255,n&255].map(v=>{v/=255;return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4)});return 0.2126*c[0]+0.7152*c[1]+0.0722*c[2]}; const l1=lum(a||'#000000'),l2=lum(b||'#ffffff'); const ratio=(Math.max(l1,l2)+0.05)/(Math.min(l1,l2)+0.05); return `Contrast ratio: ${ratio.toFixed(2)}:1 · AA ${ratio>=4.5?'PASS':'FAIL'} · AAA ${ratio>=7?'PASS':'FAIL'}` }
-  if (operation === 'aspect') return `16:9 → ${((16/9)).toFixed(4)}`
+  if (operation === 'aspect') { const [a,b]=input.split(':').map(Number); return b ? `${a}:${b} → ${(a/b).toFixed(4)}` : 'Enter width:height' }
+  if (operation === 'percent') { const [pct, whole] = input.split(/\s+/).map(Number); return `${Number(input.split(/\s+/)[0] || 0)}% of ${Number(input.split(/\s+/)[1] || 100)} = ${((Number(input.split(/\s+/)[0] || 0) / 100) * (Number(input.split(/\s+/)[1] || 100))).toFixed(4)}` }
+  if (operation === 'age') { const dob = new Date(input); const now = new Date(); let years = now.getFullYear() - dob.getFullYear(); if (now < new Date(now.getFullYear(), dob.getMonth(), dob.getDate())) years--; return `${years} years` }
+  if (operation === 'bitrate') { const mbps = Number(input) || 0; return `${mbps} Mbps = ${(mbps / 8).toFixed(3)} MB/s` }
   if (operation === 'ppi') return `${Math.round(Number(input)||96)} PPI`
   if (operation === 'http-status') return `${params.code}: ${params.label}`
   if (operation === 'timestamp') return new Date(Number(input)*1000).toISOString()
