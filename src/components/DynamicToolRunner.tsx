@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import JSZip from 'jszip'
 import { ArrowLeftRight, Download, FileArchive, Loader, Play, RefreshCw, Share2, Shield } from 'lucide-react'
 import type { ControlField, ToolDefinition } from '../registry/types'
-import { relatedTools } from '../registry/tools-registry'
+import { getRegistryContinueTools } from '../registry/tools-registry'
+import { getPersonalizedSeo } from '../registry/personalized-copy'
 import { pipelineStore } from '../store/pipeline-store'
 import { downloadZip } from '../utils/batch-zip'
 import { formatBytes } from '../utils/imageUtils'
@@ -15,6 +16,8 @@ import { runAiInWorker } from '../engines/aiClient'
 import DropZone from './shared/DropZone'
 import PdfPreviewCanvas from './shared/PdfPreviewCanvas'
 import { useShare } from '../context/ShareContext'
+import { useWorkflow } from '../context/WorkflowContext'
+import { useWorkflowHandoff } from '../hooks/useWorkflowHandoff'
 
 type RunnerProps = { tool: ToolDefinition; initialFiles?: File[] }
 type Output = { name: string; blob: Blob }
@@ -98,9 +101,20 @@ function OutputPreview({ output }: { output: Output }) {
   return <div className="registry-output-preview registry-output-generic">Preview available after download</div>
 }
 
+function OutputDownload({ blob, name }: { blob: Blob; name: string }) {
+  const [url, setUrl] = useState('')
+  useEffect(() => {
+    const nextUrl = URL.createObjectURL(blob)
+    setUrl(nextUrl)
+    return () => URL.revokeObjectURL(nextUrl)
+  }, [blob])
+  return <a className="btn btn-secondary" href={url || undefined} download={name}><Download size={15} /> Download</a>
+}
+
 export default function DynamicToolRunner({ tool, initialFiles = [] }: RunnerProps) {
   const navigate = useNavigate()
   const { setFileToShare } = useShare() as { setFileToShare: (file: File) => void }
+  const { startHandoff } = useWorkflow() as { startHandoff: (payload: Record<string, unknown>) => void }
   const variant = tool.uiVariant || (tool.operation === 'unit' ? 'unit-converter' : ['color','contrast','css-gradient','box-shadow','radius'].includes(tool.operation) ? 'color-studio' : ['password','pin','uuid','ulid','nanoid','qr-svg','lorem','hash'].includes(tool.operation) ? 'live-generator' : tool.engine === 'pure-ts' ? 'split-code' : 'workspace')
   const [files, setFiles] = useState<File[]>(initialFiles)
   const [values, setValues] = useState<Record<string, unknown>>(() => initialValues(tool))
@@ -112,7 +126,22 @@ export default function DynamicToolRunner({ tool, initialFiles = [] }: RunnerPro
   const [textOutput, setTextOutput] = useState('')
   const [unitFrom, setUnitFrom] = useState(String(tool.presetParams?.from || 'm'))
   const [unitTo, setUnitTo] = useState(String(tool.presetParams?.to || 'cm'))
-  const related = useMemo(() => relatedTools(tool), [tool])
+  const helpText = useMemo(() => getPersonalizedSeo(tool).description, [tool])
+  const outputFiles = useMemo(() => {
+    const next = outputs.map(({ name, blob }) => new File([blob], name, { type: blob.type || 'application/octet-stream' }))
+    if (!next.length && textOutput) {
+      const ext = tool.operation === 'format-convert' ? String(tool.presetParams?.to || 'txt') : 'txt'
+      next.push(new File([textOutput], `${tool.slug}.${ext}`, { type: ext === 'json' ? 'application/json' : 'text/plain' }))
+    }
+    return next
+  }, [outputs, textOutput, tool])
+  const related = useMemo(() => getRegistryContinueTools(tool, outputFiles.slice(0, 1)), [tool, outputFiles])
+
+  const receiveHandoff = useCallback(async (incoming: File[]) => {
+    setFiles(incoming)
+    if (tool.engine === 'pure-ts' && incoming[0]) setTextInput(await incoming[0].text())
+  }, [tool.engine])
+  useWorkflowHandoff(tool.slug, { onFiles: receiveHandoff })
 
   useEffect(() => { setValues(initialValues(tool)); setUnitFrom(String(tool.presetParams?.from || 'm')); setUnitTo(String(tool.presetParams?.to || 'cm')) }, [tool])
 
@@ -131,11 +160,7 @@ export default function DynamicToolRunner({ tool, initialFiles = [] }: RunnerPro
 
 
   const shareResult = async () => {
-    const resultFiles = outputs.map(({ name, blob }) => new File([blob], name, { type: blob.type || 'application/octet-stream' }))
-    if (!resultFiles.length && textOutput) {
-      const ext = tool.operation === 'format-convert' ? String(tool.presetParams?.to || 'txt') : 'txt'
-      resultFiles.push(new File([textOutput], `${tool.slug}.${ext}`, { type: 'text/plain' }))
-    }
+    const resultFiles = outputFiles
     if (!resultFiles.length) return
 
     let fileToShare = resultFiles[0]
@@ -153,6 +178,17 @@ export default function DynamicToolRunner({ tool, initialFiles = [] }: RunnerPro
     }
     setFileToShare(fileToShare)
     navigate('/share')
+  }
+
+  const continueWithTool = (target: ToolDefinition) => {
+    if (!outputFiles.length) return
+    const accepted = outputFiles.filter((file) => target.acceptedMimes.some((pattern) =>
+      pattern === '*' || pattern === '*/*' || pattern === file.type || (pattern.endsWith('/') && file.type.startsWith(pattern)),
+    ))
+    const handoffFiles = target.engine === 'pure-ts' ? accepted.slice(0, 1) : accepted
+    if (!handoffFiles.length) return
+    startHandoff({ files: handoffFiles, sourceToolId: tool.slug, sourceTitle: tool.title, targetToolId: target.slug })
+    navigate(`/tools/${target.slug}`, { state: { workflowHandoff: true } })
   }
 
   const executePure = useCallback(async () => {
@@ -280,7 +316,7 @@ export default function DynamicToolRunner({ tool, initialFiles = [] }: RunnerPro
             </label>
           )
         ) : (
-          <DropZone accept={tool.acceptedMimes.join(',')} multiple helpText={tool.shortDesc} onFiles={addFiles} previewFile={undefined} error={undefined} />
+          <DropZone accept={tool.acceptedMimes.join(',')} multiple helpText={helpText} onFiles={addFiles} previewFile={undefined} error={undefined} />
         )}
         {files.length > 0 && (
           <div className="registry-files">
@@ -316,7 +352,7 @@ export default function DynamicToolRunner({ tool, initialFiles = [] }: RunnerPro
           {textOutput.trim().startsWith('<svg') ? <div className="registry-qr-preview" dangerouslySetInnerHTML={{ __html: textOutput }} /> : <textarea readOnly value={textOutput} rows={8} />}
           <div className="registry-actions">
             <button type="button" className="btn btn-secondary" onClick={() => navigator.clipboard?.writeText(textOutput)}>Copy Output</button>
-            <a className="btn btn-secondary" href={URL.createObjectURL(new Blob([textOutput], { type: 'text/plain' }))} download={`${tool.slug}.txt`}><Download size={15} /> Download</a>
+            <OutputDownload blob={new Blob([textOutput], { type: 'text/plain' })} name={`${tool.slug}.txt`} />
             <button type="button" className="btn btn-secondary" onClick={() => void shareResult()}><Share2 size={15} /> Share via P2P</button>
           </div>
         </div>
@@ -326,11 +362,10 @@ export default function DynamicToolRunner({ tool, initialFiles = [] }: RunnerPro
         <div className="card registry-output">
           <div className="registry-output-head"><Shield size={15} /> Processed offline</div>
           {outputs.map((output) => {
-            const url = URL.createObjectURL(output.blob)
             return (
               <div key={output.name} className="registry-file-row">
                 <span>{output.name} · {formatBytes(output.blob.size)}</span><small>{output.blob.type || 'file'}</small><OutputPreview output={output} />
-                <a className="btn btn-secondary" href={url} download={output.name}><Download size={15} /> Download</a>
+                <OutputDownload blob={output.blob} name={output.name} />
               </div>
             )
           })}
@@ -342,9 +377,9 @@ export default function DynamicToolRunner({ tool, initialFiles = [] }: RunnerPro
           <button type="button" className="btn btn-secondary" onClick={() => void shareResult()}><Share2 size={15} /> Share via P2P</button>
           {related.length > 0 && (
             <div className="registry-related">
-              <strong>Continue With…</strong>
+              <strong>Next steps for this result</strong>
               <div>
-                {related.map((item) => <Link key={item.slug} className="continue-with-chip" to={item.legacyHref || `/tools/${item.slug}`}>{item.title}</Link>)}
+                {related.map((item) => <button key={item.slug} type="button" className="continue-with-chip" onClick={() => continueWithTool(item)}>{item.title} <ArrowLeftRight size={14} /></button>)}
               </div>
             </div>
           )}

@@ -4,6 +4,15 @@ const ctxWorker = self as unknown as DedicatedWorkerGlobalScope
 const post = (data: Record<string, unknown>) => ctxWorker.postMessage(data)
 const blobOf = (data: unknown, type: string) => new Blob([data as unknown as BlobPart], { type })
 
+const captionTime = (seconds: number, decimal = ',') => {
+  const value = Math.max(0, Math.floor(seconds * 1000))
+  const hours = Math.floor(value / 3_600_000)
+  const minutes = Math.floor((value % 3_600_000) / 60_000)
+  const wholeSeconds = Math.floor((value % 60_000) / 1000)
+  const millis = value % 1000
+  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(wholeSeconds).padStart(2, '0')}${decimal}${String(millis).padStart(3, '0')}`
+}
+
 async function recognize(file: Blob, lang = 'eng') {
   const { createWorker } = await import('tesseract.js')
   const worker = await createWorker(lang)
@@ -93,7 +102,17 @@ ctxWorker.onmessage = async (event: MessageEvent) => {
       const audio = await audioFloat32(files[0])
       const result: any = await transcriber(audio, { return_timestamps: true })
       const text = Array.isArray(result) ? result.map((item: any) => item.text).join(' ') : result.text || ''
-      post({ type: 'done', outputs: [{ blob: blobOf(text, 'text/plain'), filename: 'transcript.txt' }] }); return
+      const outputs = [{ blob: blobOf(text, 'text/plain'), filename: 'transcript.txt' }]
+      if (operation === 'video-to-subtitles') {
+        const chunks = (Array.isArray(result) ? result.flatMap((item: any) => item.chunks || []) : result.chunks || [])
+          .filter((chunk: any) => Array.isArray(chunk.timestamp) && Number.isFinite(chunk.timestamp[0]) && Number.isFinite(chunk.timestamp[1]) && String(chunk.text || '').trim())
+        if (chunks.length) {
+          const srt = chunks.map((chunk: any, index: number) => `${index + 1}\n${captionTime(chunk.timestamp[0])} --> ${captionTime(chunk.timestamp[1])}\n${String(chunk.text).trim()}`).join('\n\n')
+          const vtt = `WEBVTT\n\n${chunks.map((chunk: any) => `${captionTime(chunk.timestamp[0], '.')} --> ${captionTime(chunk.timestamp[1], '.')}\n${String(chunk.text).trim()}`).join('\n\n')}`
+          outputs.push({ blob: blobOf(srt, 'text/plain'), filename: 'subtitles.srt' }, { blob: blobOf(vtt, 'text/vtt'), filename: 'subtitles.vtt' })
+        }
+      }
+      post({ type: 'done', outputs }); return
     }
     if (operation === 'ocr-pdf-to-text') {
       const pdfjs = await import('pdfjs-dist'); pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@5.7.284/build/pdf.worker.min.mjs'

@@ -7,7 +7,8 @@
 export const STEP_RULES = [
   { match: /background/, steps: ['Upload a portrait or product photo', 'Choose transparent, white, black, or a custom color', 'Download a clean cut-out image'] },
   { match: /\bocr|recogni[sz]e\b/, steps: ['Upload the image or scanned page', 'Pick the OCR language', 'Run OCR and copy or download the text'] },
-  { match: /\btranscri|subtitle|caption|to text\b|whisper\b/, steps: ['Upload audio or video', 'Wait for the local speech model on first use', 'Download the transcript or subtitles'] },
+  { match: /video-to-subtitles|subtitle|caption/, steps: ['Upload a video with speech', 'Wait for the local speech model on first use', 'Download timestamped SRT or WebVTT captions'] },
+  { match: /audio-to-text|transcri|whisper/, steps: ['Choose an audio recording', 'Wait for the local speech model on first use', 'Copy or download the transcript'] },
   { match: /\bpassword|uuid|nanoid|random\b/, steps: ['Set length and character options', 'Generate a fresh result', 'Copy it before closing the tab'] },
   { match: /\bqr\b/, steps: ['Type the text or URL', 'Adjust size and error correction', 'Download the QR code image'] },
   { match: /\bhash|checksum|digest\b/, steps: ['Paste the text or load a file', 'Choose the algorithm', 'Copy or download the digest'] },
@@ -37,6 +38,37 @@ export const CATEGORY_FALLBACK = {
   ai: ['Upload your file', 'Pick the AI options', 'Run and download the result'],
 }
 
+const MIME_LABELS = {
+  'application/pdf': 'PDF', 'application/json': 'JSON', 'text/plain': 'Text',
+  'text/csv': 'CSV', 'text/xml': 'XML', 'image/jpeg': 'JPG', 'image/png': 'PNG',
+  'image/webp': 'WebP', 'image/avif': 'AVIF', 'video/mp4': 'MP4',
+  'video/quicktime': 'MOV', 'video/webm': 'WebM', 'audio/mpeg': 'MP3',
+}
+
+function personalizedDescription(tool) {
+  const title = tool.title
+  const lower = title.toLowerCase()
+  const original = tool.shortDesc || ''
+  if (original && !/runs locally with the .* engine|existing specialized Fileora tool/i.test(original)) return original
+  if (/video to subtitles|subtitle|caption/.test(lower)) return 'Turn spoken audio in a video into timestamped subtitles. Export SRT and WebVTT captions for your editor.'
+  if (/audio to text|transcri/.test(lower)) return 'Transcribe speech from an audio file into editable text, processed on your device.'
+  if (/ocr|image to text|pdf to text/.test(lower)) return 'Recognize text in a scan or document, then copy or download the extracted text.'
+  if (/background/.test(lower)) return 'Remove or replace the background of a photo and download the cut-out image.'
+  if (/merge|combine/.test(lower)) return `Combine ${tool.category === 'pdf' ? 'PDFs' : 'files'} in the order you choose, then download the finished file.`
+  if (/split|extract pages/.test(lower)) return 'Choose the pages or sections to keep and download the extracted files.'
+  if (/compress|reduce file/.test(lower)) return `Reduce ${tool.category === 'pdf' ? 'PDF' : tool.category} file size and review the result before downloading.`
+  if (/resize|crop|rotate/.test(lower)) return `Adjust your ${tool.category === 'pdf' ? 'document page' : tool.category} dimensions or orientation, then export the result.`
+  if (/word counter|character counter|sentence counter|paragraph counter/.test(lower)) return 'See a live count as you type or paste, with no upload and no Run step.'
+  if (/\s+to\s+/i.test(title)) {
+    const parts = title.split(/\s+to\s+/i)
+    return `Convert ${parts[0]} to ${parts[1]?.replace(/\s+converter$/i, '') || 'the selected format'} in your browser, then download the result.`
+  }
+  if (/generator|generate/.test(lower)) return `Create a ${title.replace(/\s+generator/i, '').toLowerCase()} with the options you choose and copy or download it.`
+  if (tool.category === 'data' || tool.category === 'dev') return `${title} works on your input in this tab. Review the result as it updates, then copy or download it.`
+  if (tool.category === 'utilities') return `${title} calculates a result as you adjust the values. Change the inputs to compare options.`
+  return `${title} runs in your browser. Add your input, adjust the available options, and download the result.`
+}
+
 /**
  * Personalized how-it-works steps, specs and FAQ for one tool.
  * @param {{ title: string, slug?: string, operation?: string, category: string, engine?: string, acceptedMimes?: string[], seo?: { howToSteps?: string[], specs?: Record<string,string>, faqs?: Array<{q:string,a:string}> } }} tool
@@ -54,15 +86,18 @@ export function getPersonalizedSeo(tool) {
       'Adjust the controls shown above',
       'Run it and download the result',
     ]
-  const specs = { ...(tool.seo?.specs || {}), privacy: '100% client-side', uploads: 'None' }
-  if (tool.category === 'pdf') specs.pages = 'Rendered locally with pdf-lib/pdf.js'
-  if (tool.category === 'image' && tool.acceptedMimes) specs.output = tool.acceptedMimes.join(', ')
-  if (tool.engine === 'media-worker') specs.engine = 'WebCodecs + Mediabunny'
-  if (tool.engine === 'pure-ts') specs.speed = 'Instant'
+  const { private: privateFlag, ...providedSpecs } = tool.seo?.specs || {}
+  const specs = { ...providedSpecs, privacy: '100% client-side', uploads: 'None' }
+  if (privateFlag && !specs.privacy) specs.privacy = '100% client-side'
+  if (tool.acceptedMimes?.length && !specs.formats) {
+    const formats = [...new Set(tool.acceptedMimes.map((mime) => MIME_LABELS[mime]).filter(Boolean))]
+    if (formats.length) specs.formats = formats.join(' · ')
+  }
   const existingFaqs = tool.seo?.faqs || []
   const hasUploadFaq = existingFaqs.some((f) => /upload/i.test(f.q))
   const faqs = hasUploadFaq
     ? existingFaqs
     : [...existingFaqs, { q: `Does ${tool.title} upload my file?`, a: 'No. It runs locally in your browser.' }]
-  return { steps, specs, faqs }
+  const description = personalizedDescription(tool)
+  return { steps, specs, faqs, description }
 }

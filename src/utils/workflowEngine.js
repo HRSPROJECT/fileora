@@ -218,6 +218,14 @@ export const TOOLS = {
     acceptsMime: ['video/quicktime', 'video/mp4', 'video/webm'],
     offline: true,
   },
+  'video-converter': {
+    id: 'video-converter',
+    route: '/video-converter',
+    title: 'Video Converter',
+    category: 'video',
+    acceptsMime: ['video/'],
+    offline: true,
+  },
   'compress-video': {
     id: 'compress-video',
     route: '/compress-video',
@@ -296,6 +304,7 @@ export const CONTINUE_GRAPH = {
   'protect-pdf': ['sign-pdf', 'share'],
   'sign-pdf': ['protect-pdf', 'compress-pdf', 'share'],
   'mov-to-mp4': ['compress-video', 'trim-video', 'mp4-to-mp3', 'merge-video', 'share'],
+  'video-converter': ['compress-video', 'trim-video', 'merge-video', 'mp4-to-mp3', 'share'],
   'compress-video': ['trim-video', 'merge-video', 'mov-to-mp4', 'share'],
   'mp4-to-mp3': ['share'],
   'trim-video': ['compress-video', 'merge-video', 'repeat-video', 'share'],
@@ -353,10 +362,6 @@ export const getContinueOptions = (sourceToolId, file, isOnline = true, files = 
       if (isMulti && !tool.acceptsMultiple && tool.multiMode !== 'first-only' && tool.id !== 'share') {
         return false
       }
-      return true
-    })
-    .filter((id) => {
-      if (TOOLS[id].needsNetwork && !isOnline) return false
       return true
     })
     .map((id) => {

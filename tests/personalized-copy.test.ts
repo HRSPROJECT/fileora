@@ -14,6 +14,12 @@ describe('personalized tool copy', () => {
     expect(steps.join(' ')).toContain('speech model')
   })
 
+  it('distinguishes timestamped video subtitles from audio transcription', () => {
+    const { steps, description } = getPersonalizedSeo({ ...base, category: 'ai', title: 'Video to Subtitles', slug: 'video-to-subtitles' })
+    expect(steps.join(' ')).toMatch(/timestamped SRT or WebVTT/i)
+    expect(description).toMatch(/timestamped subtitles/i)
+  })
+
   it('sends unit converters to the live calculator copy', () => {
     const { steps } = getPersonalizedSeo({ ...base, title: 'Millimeter to Centimeter Converter', slug: 'unit-length-mm-to-cm' })
     expect(steps[0]).toBe('Type a value')

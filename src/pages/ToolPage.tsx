@@ -34,15 +34,15 @@ export default function ToolPage() {
       <Navbar />
       <Helmet>
         <title>{tool.seo.metaTitle}</title>
-        <meta name="description" content={tool.seo.metaDescription} />
+        <meta name="description" content={copy?.description || tool.seo.metaDescription} />
         <link rel="canonical" href={`https://fileora.tech/tools/${tool.slug}`} />
         <meta property="og:title" content={tool.seo.metaTitle} />
-        <meta property="og:description" content={tool.seo.metaDescription} />
+        <meta property="og:description" content={copy?.description || tool.seo.metaDescription} />
         <script type="application/ld+json">{JSON.stringify(appSchema)}</script>
         <script type="application/ld+json">{JSON.stringify(faqSchema)}</script>
       </Helmet>
       <main className="tool-main">
-        <section className="tool-hero container"><span className="eyebrow">{tool.category}</span><h1>{tool.title}</h1><p>{tool.shortDesc}</p></section>
+        <section className="tool-hero container"><span className="eyebrow">{tool.category}</span><h1>{tool.title}</h1><p>{copy?.description || tool.shortDesc}</p></section>
         <section className="container" style={{ maxWidth: '900px', margin: '0 auto 3rem' }}><DynamicToolRunner tool={tool} /></section>
         <section className="container tool-description-section">
           <h2>How it works</h2>

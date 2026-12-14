@@ -4,6 +4,7 @@ import { Search, CornerDownLeft, Sparkles, FileText, Image as ImageIcon, Video, 
 import { tools } from '../../../data/tools'
 import { recordToolUse } from '../../../utils/recentTools'
 import { videoIntentHref } from '../../../utils/videoFormats'
+import { getPersonalizedSeo } from '../../../registry/personalized-copy'
 
 const cleanFormats = (tool) => {
   const mimes = Array.isArray(tool.acceptedMimes) ? tool.acceptedMimes : []
@@ -20,7 +21,7 @@ const compact = (tool) => ({
   href: tool.legacyHref || `/tools/${tool.slug}`,
   category: tool.category,
   title: tool.title,
-  description: tool.shortDesc,
+  description: getPersonalizedSeo(tool).description,
   formats: cleanFormats(tool), seoOnly: Boolean(tool.seoOnly), hideFromDrawer: Boolean(tool.hideFromDrawer),
 })
 

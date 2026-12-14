@@ -4,6 +4,7 @@ import { ArrowLeftRight, ArrowUpRight, Archive, Clock, FileText, Film, Gauge, Ha
 import { tools } from '../../../data/tools'
 import { TOOL_CATEGORIES } from '../../../utils/toolCategories'
 import { recordToolUse } from '../../../utils/recentTools'
+import { getPersonalizedSeo } from '../../../registry/personalized-copy'
 
 const FEATURED = [
   '/compress',
@@ -31,7 +32,7 @@ export default function ToolDeck() {
 
   useEffect(() => {
     let cancelled = false
-    import('../../../registry/search-index.json').then(({ default: index }) => { if (!cancelled) setRegistryTools(index.map((tool) => ({ href: tool.legacyHref || `/tools/${tool.slug}`, category: tool.category, title: tool.title, description: tool.shortDesc, hideFromDrawer: tool.hideFromDrawer, seoOnly: tool.seoOnly, formats: tool.acceptedMimes.join(' · ') }))) }).catch(() => {})
+    import('../../../registry/search-index.json').then(({ default: index }) => { if (!cancelled) setRegistryTools(index.map((tool) => ({ href: tool.legacyHref || `/tools/${tool.slug}`, category: tool.category, title: tool.title, description: getPersonalizedSeo(tool).description, hideFromDrawer: tool.hideFromDrawer, seoOnly: tool.seoOnly, formats: tool.acceptedMimes.join(' · ') }))) }).catch(() => {})
     return () => { cancelled = true }
   }, [])
 

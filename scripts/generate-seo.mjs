@@ -22,17 +22,17 @@ function inject(template, tool) {
   ]
   let html = template
   html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${esc(tool.seo.metaTitle)}</title>`)
-  html = html.replace(/<meta name="description"[^>]*>/i, `<meta name="description" content="${esc(tool.seo.metaDescription)}" />`)
+  html = html.replace(/<meta name="description"[^>]*>/i, `<meta name="description" content="${esc(copy.description || tool.seo.metaDescription)}" />`)
   html = html.replace(/<link rel="canonical"[^>]*>/i, `<link rel="canonical" href="${url}" />`)
   html = html.replace(/<meta property="og:title"[^>]*>/i, `<meta property="og:title" content="${esc(tool.seo.metaTitle)}" />`)
-  html = html.replace(/<meta property="og:description"[^>]*>/i, `<meta property="og:description" content="${esc(tool.seo.metaDescription)}" />`)
+  html = html.replace(/<meta property="og:description"[^>]*>/i, `<meta property="og:description" content="${esc(copy.description || tool.seo.metaDescription)}" />`)
   html = html.replace(/<meta property="og:url"[^>]*>/i, `<meta property="og:url" content="${url}" />`)
   const ld = jsonLd.map(j => `<script type="application/ld+json">${JSON.stringify(j).replace(/</g,'\\u003c')}</script>`).join('')
   const steps = copy.steps.map(s => `<li>${esc(s)}</li>`).join('')
   const faqs = copy.faqs.map(f => `<h3>${esc(f.q)}</h3><p>${esc(f.a)}</p>`).join('')
   const links = tool.relatedSlugs.filter(s => seoTools.some(t => t.slug === s)).map(s => `<a href="/tools/${s}">${s}</a>`).join(' ')
   const specs = Object.entries(copy.specs).map(([k,v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')
-  const body = `<div class="seo-static"><h1>${esc(tool.title)}</h1><p>${esc(tool.shortDesc)}</p><h2>How it works</h2><ol>${steps}</ol><h2>Specifications</h2><dl>${specs}</dl><p>Formats: ${esc(tool.acceptedMimes.join(', '))}</p><h2>FAQ</h2>${faqs}<p>Related: ${links}</p></div>`
+  const body = `<div class="seo-static"><h1>${esc(tool.title)}</h1><p>${esc(copy.description || tool.shortDesc)}</p><h2>How it works</h2><ol>${steps}</ol><h2>Specifications</h2><dl>${specs}</dl><h2>FAQ</h2>${faqs}<p>Related: ${links}</p></div>`
   html = html.replace('</head>', `${ld}</head>`)
   html = html.replace(/<div id="root">/, `<div id="root">${body}`)
   return html
