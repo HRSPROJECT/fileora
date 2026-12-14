@@ -121,9 +121,10 @@ export default function Footer() {
           <div>
             <h3 className="footer-col-title">Video Utilities</h3>
             <div className="footer-col-links">
-              {videoLinks.map(([label, href]) => (
+              {videoLinks.slice(0, 12).map(([label, href]) => (
                 <Link key={href} to={href} className="footer-nav-link footer-nav-link-base">{label}</Link>
               ))}
+              <Link to="/tools" className="footer-nav-link footer-nav-link-highlight">Browse all tools →</Link>
             </div>
           </div>
 

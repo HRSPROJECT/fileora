@@ -140,10 +140,12 @@ export default function Navbar() {
                     </Link>
                   ))}
                 </div>
+                <Link to="/tools" onClick={close} className="nav-dropdown-item" style={{ gridColumn: '1 / -1', fontWeight: 700, borderTop: '1px solid var(--border-color)', marginTop: '8px', paddingTop: '12px' }}>Browse all tools →</Link>
               </div>
             )}
           </div>
 
+          <NavLink className="nav-link" to="/tools">Browse All Tools</NavLink>
           <NavLink className="nav-link" to="/scanner">
             AI Scanner
           </NavLink>
@@ -320,6 +322,8 @@ export default function Navbar() {
           grid-template-columns: 200px 200px 200px;
           gap: 16px;
           z-index: 200;
+          max-height: min(72vh, 620px);
+          overflow-y: auto;
           backdrop-filter: blur(12px);
           margin-top: 4px;
         }
