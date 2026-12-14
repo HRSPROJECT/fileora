@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { Menu, X, Sun, Moon, Search, Video, FileText, Image as ImageIcon, Wrench } from 'lucide-react'
+import { Menu, X, Sun, Moon, Search, ChevronDown, Wrench } from 'lucide-react'
 import { tools as catalogTools } from '../../data/tools'
 import { useTheme } from '../../context/ThemeContext'
 import { WorkflowBackBar } from './ContinueWithPanel'
-import { VIDEO_CONVERTER_LINKS } from '../../utils/videoFormats'
 import { TOOL_CATEGORIES } from '../../utils/toolCategories'
 import { openToolPalette } from '../../utils/palette'
 
@@ -42,58 +41,23 @@ export default function Navbar() {
 
   const [showDropdown, setShowDropdown] = useState(false)
   const [megaCategory, setMegaCategory] = useState('ai')
+  const [mobileCategory, setMobileCategory] = useState('')
   const [registryTools, setRegistryTools] = useState([])
 
   useEffect(() => {
-    if (!showDropdown || registryTools.length) return undefined
+    if ((!showDropdown && !open) || registryTools.length) return undefined
     let cancelled = false
     import('../../registry/search-index.json').then(({ default: index }) => { if (!cancelled) setRegistryTools(index) }).catch(() => {})
     return () => { cancelled = true }
-  }, [showDropdown, registryTools.length])
+  }, [showDropdown, open, registryTools.length])
 
   const megaTools = useMemo(() => [...catalogTools, ...registryTools.filter((tool) => !tool.hideFromDrawer && !tool.seoOnly).map((tool) => ({ href: tool.legacyHref || `/tools/${tool.slug}`, category: tool.category, title: tool.title }))].filter((tool, index, list) => list.findIndex((item) => item.href === tool.href) === index), [registryTools])
   const megaCounts = useMemo(() => Object.fromEntries(TOOL_CATEGORIES.map((c) => [c.id, megaTools.filter((t) => t.category === c.id).length])), [megaTools])
   const megaCategoryTools = megaTools.filter((t) => t.category === megaCategory).slice(0, 18)
-
-  const imageTools = [
-    { name: 'Image Compressor', to: '/compress' },
-    { name: 'Image Resizer', to: '/resize' },
-    { name: 'Image Converter', to: '/convert' },
-    { name: 'Image to PDF', to: '/image-to-pdf' },
-    { name: 'PNG to PDF', to: '/png-to-pdf' },
-    { name: 'HEIC to JPG', to: '/heic-to-jpg' },
-    { name: 'JPG to PDF', to: '/jpg-to-pdf' },
-    { name: 'Passport Photo', to: '/passport-photo' },
-  ]
-
-  const pdfTools = [
-    { name: 'AI Document Scanner', to: '/scanner' },
-    { name: 'PDF Compressor', to: '/compress-pdf' },
-    { name: 'Merge PDF', to: '/merge-pdf' },
-    { name: 'Split PDF', to: '/split-pdf' },
-    { name: 'Unlock PDF', to: '/unlock-pdf' },
-    { name: 'Resize PDF', to: '/resize-pdf' },
-    { name: 'Crop PDF', to: '/crop-pdf' },
-    { name: 'PDF to JPG', to: '/pdf-to-jpg' },
-    { name: 'Rotate PDF', to: '/rotate-pdf' },
-    { name: 'Watermark PDF', to: '/watermark-pdf' },
-    { name: 'Add Page Numbers', to: '/number-pdf' },
-    { name: 'Protect PDF', to: '/protect-pdf' },
-    { name: 'Sign PDF', to: '/sign-pdf' },
-    { name: 'PDF to Word', to: '/pdf-to-word' },
-    { name: 'Word to PDF', to: '/word-to-pdf' },
-  ]
-
-  const videoTools = [
-    { name: 'Video Converter', to: '/video-converter' },
-    ...VIDEO_CONVERTER_LINKS.map(([name, to]) => ({ name, to })),
-    { name: 'Video Compressor', to: '/compress-video' },
-    { name: 'MP4 to MP3', to: '/mp4-to-mp3' },
-    { name: 'Trim Video', to: '/trim-video' },
-    { name: 'Merge Video', to: '/merge-video' },
-    { name: 'MOV to MP3', to: '/mov-to-mp3' },
-    { name: 'Video Repeater', to: '/repeat-video' },
-  ]
+  const mobileToolsByCategory = useMemo(() => Object.fromEntries(TOOL_CATEGORIES.map((category) => [
+    category.id,
+    megaTools.filter((tool) => tool.category === category.id).slice(0, 12),
+  ])), [megaTools])
 
   return (
     <>
@@ -215,6 +179,8 @@ export default function Navbar() {
       </nav>
 
       {open && (
+        <>
+        <button type="button" className="mobile-menu-backdrop" aria-label="Close navigation menu" onClick={close} />
         <div className="mobile-drawer mobile-drawer-scrollable">
           <button
             type="button"
@@ -223,7 +189,7 @@ export default function Navbar() {
           >
             <Search size={16} aria-hidden="true" /> Search all tools
           </button>
-          <a href={toolsHref} onClick={close} className="mobile-drawer-header">All Tools</a>
+          <Link to="/tools" onClick={close} className="mobile-drawer-header">Browse all tools <span>Open the full catalog →</span></Link>
           <NavLink to="/share" onClick={close} className="mobile-nav-link" style={{ fontWeight: '700', color: 'var(--accent-primary)', borderBottom: '1px dashed var(--border-color)', paddingBottom: '12px', marginBottom: '8px' }}>
             🔒 P2P Share <span className="network-share-hint">Wi‑Fi required</span>
           </NavLink>
@@ -231,26 +197,23 @@ export default function Navbar() {
             Guides & Articles
           </NavLink>
 
-          
-          <div className="mobile-tools-group">
-            <span className="mobile-category-title">IMAGE TOOLS</span>
-            {imageTools.map(t => (
-              <NavLink key={t.to} to={t.to} onClick={close} className="mobile-nav-link">{t.name}</NavLink>
-            ))}
-          </div>
-
-          <div className="mobile-tools-group">
-            <span className="mobile-category-title">PDF TOOLS</span>
-            {pdfTools.map(t => (
-              <NavLink key={t.to} to={t.to} onClick={close} className="mobile-nav-link">{t.name}</NavLink>
-            ))}
-          </div>
-
-          <div className="mobile-tools-group">
-            <span className="mobile-category-title">VIDEO TOOLS</span>
-            {videoTools.map(t => (
-              <Link key={t.to} to={t.to} onClick={close} className="mobile-nav-link">{t.name}</Link>
-            ))}
+          <div className="mobile-catalog-label">Browse by category</div>
+          <div className="mobile-category-list">
+            {TOOL_CATEGORIES.map((category) => {
+              const categoryTools = mobileToolsByCategory[category.id] || []
+              const expanded = mobileCategory === category.id
+              return (
+                <section className={`mobile-category${expanded ? ' is-open' : ''}`} key={category.id}>
+                  <button type="button" className="mobile-category-toggle" aria-expanded={expanded} onClick={() => setMobileCategory(expanded ? '' : category.id)}>
+                    <span>{category.label}</span><small>{megaCounts[category.id] || 0}</small><ChevronDown size={17} aria-hidden="true" />
+                  </button>
+                  {expanded && <div className="mobile-category-tools">
+                    {categoryTools.map((tool) => <Link key={tool.href} to={tool.href} onClick={close} className="mobile-nav-link">{tool.title}</Link>)}
+                    <Link to={`/tools?category=${category.id}`} onClick={close} className="mobile-category-all">View all {megaCounts[category.id] || 0} {category.label} tools →</Link>
+                  </div>}
+                </section>
+              )
+            })}
           </div>
 
           <a href="https://github.com/HRSPROJECT/fileora" target="_blank" rel="noreferrer" onClick={close} className="mobile-github-link">
@@ -260,6 +223,7 @@ export default function Navbar() {
             Product Hunt
           </a>
         </div>
+        </>
       )}
       <style>{`
         .site-header-sticky {
@@ -402,9 +366,26 @@ export default function Navbar() {
           .brand-version { display: none; }
         }
         .mobile-drawer-scrollable {
+          position: fixed;
+          top: 64px;
+          left: 12px;
+          right: 12px;
+          z-index: 1000;
           overflow-y: auto;
-          max-height: calc(100vh - 60px);
+          max-height: calc(100dvh - 72px);
           padding-bottom: 32px;
+          background-color: var(--bg-secondary) !important;
+          opacity: 1 !important;
+          isolation: isolate;
+        }
+        .mobile-menu-backdrop {
+          display: block;
+          position: fixed;
+          inset: 56px 0 0;
+          z-index: 999;
+          width: 100%;
+          border: 0;
+          background: rgba(15, 23, 42, 0.18);
         }
         .mobile-drawer-header {
           font-weight: bold;
@@ -412,6 +393,23 @@ export default function Navbar() {
           padding: 12px 16px;
           display: block;
           min-height: 48px;
+          flex-direction: column;
+          align-items: flex-start !important;
+          gap: 3px;
+          text-decoration: none;
+        }
+        .mobile-drawer-header span { font-size: 12px; font-weight: 500; color: var(--text-secondary); }
+        .mobile-catalog-label { padding: 8px 4px 2px; color: var(--text-tertiary); font-size: 11px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; }
+        .mobile-category-list { display: grid; gap: 7px; }
+        .mobile-category { overflow: hidden; border: 1px solid var(--border-color); border-radius: 13px; background: var(--bg-secondary); }
+        .mobile-category-toggle { width: 100%; min-height: 52px; display: flex; align-items: center; gap: 10px; padding: 0 14px; border: 0; background: transparent; color: var(--text-primary); text-align: left; font: inherit; font-weight: 700; cursor: pointer; }
+        .mobile-category-toggle span { flex: 1; }
+        .mobile-category-toggle small { min-width: 28px; padding: 3px 7px; border-radius: 999px; background: var(--bg-tertiary); color: var(--text-secondary); text-align: center; font-size: 11px; }
+        .mobile-category-toggle svg { color: var(--text-secondary); transition: transform .18s ease; }
+        .mobile-category.is-open .mobile-category-toggle svg { transform: rotate(180deg); }
+        .mobile-category-tools { padding: 0 8px 8px; border-top: 1px solid var(--border-color); }
+        .mobile-category-tools .mobile-nav-link { min-height: 44px; padding: 10px 12px; border-radius: 9px; font-size: 14px; }
+        .mobile-category-all { display: block; margin: 5px 8px 2px; padding: 10px 4px; color: var(--accent-primary); font-size: 13px; font-weight: 700; text-decoration: none;
         }
         .mobile-category-title {
           font-size: 11px;
