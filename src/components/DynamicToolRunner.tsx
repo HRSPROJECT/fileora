@@ -12,6 +12,7 @@ import { runPdfInWorker } from '../engines/pdfClient'
 import { runArchiveInWorker } from '../engines/archiveClient'
 import { runAiInWorker } from '../engines/aiClient'
 import DropZone from './shared/DropZone'
+import PdfPreviewCanvas from './shared/PdfPreviewCanvas'
 
 type RunnerProps = { tool: ToolDefinition; initialFiles?: File[] }
 type Output = { name: string; blob: Blob }
@@ -63,6 +64,26 @@ const Control = ({ control, value, onChange }: { control: ControlField; value: u
       />
     </label>
   )
+}
+
+function OutputPreview({ output }: { output: Output }) {
+  const [url, setUrl] = useState('')
+  const [text, setText] = useState('')
+  useEffect(() => {
+    const objectUrl = URL.createObjectURL(output.blob)
+    setUrl(objectUrl)
+    if (output.blob.type.startsWith('text/') || output.blob.type === 'application/json') {
+      output.blob.text().then((value) => setText(value.slice(0, 2000))).catch(() => {})
+    }
+    return () => URL.revokeObjectURL(objectUrl)
+  }, [output.blob])
+
+  if (output.blob.type.startsWith('image/')) return <img className="registry-output-preview" src={url} alt={output.name} />
+  if (output.blob.type.startsWith('video/')) return <video className="registry-output-preview" src={url} controls playsInline />
+  if (output.blob.type.startsWith('audio/')) return <audio className="registry-output-preview" src={url} controls />
+  if (output.blob.type === 'application/pdf') return <div className="registry-pdf-preview"><PdfPreviewCanvas url={url} alt={output.name} style={{}} /></div>
+  if (text) return <pre className="registry-output-text">{text}</pre>
+  return <div className="registry-output-preview registry-output-generic">Preview available after download</div>
 }
 
 export default function DynamicToolRunner({ tool, initialFiles = [] }: RunnerProps) {
@@ -202,7 +223,7 @@ export default function DynamicToolRunner({ tool, initialFiles = [] }: RunnerPro
             const url = URL.createObjectURL(output.blob)
             return (
               <div key={output.name} className="registry-file-row">
-                <span>{output.name}</span><small>{formatBytes(output.blob.size)}</small>
+                <span>{output.name} · {formatBytes(output.blob.size)}</span><small>{output.blob.type || 'file'}</small><OutputPreview output={output} />
                 <a className="btn btn-secondary" href={url} download={output.name}><Download size={15} /> Download</a>
               </div>
             )
