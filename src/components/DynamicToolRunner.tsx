@@ -10,6 +10,7 @@ import { runMediaInWorker } from '../engines/mediaClient'
 import { runImageInWorker } from '../engines/imageClient'
 import { runPdfInWorker } from '../engines/pdfClient'
 import { runArchiveInWorker } from '../engines/archiveClient'
+import { runAiInWorker } from '../engines/aiClient'
 import DropZone from './shared/DropZone'
 
 type RunnerProps = { tool: ToolDefinition; initialFiles?: File[] }
@@ -126,6 +127,10 @@ export default function DynamicToolRunner({ tool, initialFiles = [] }: RunnerPro
         const next = (await runPdfInWorker(files, tool.operation, values, ({ progress: p }) => setProgress(p || 0))).map((item) => ({ name: item.filename, blob: item.blob }))
         setOutputs(next)
         pipelineStore.set({ sourceToolId: tool.id, blobs: next.map((item) => item.blob), names: next.map((item) => item.name), mimeType: 'application/pdf' })
+      } else if (tool.engine === 'ai-worker') {
+        const next = (await runAiInWorker(files, tool.operation, values, ({ progress: p }) => setProgress(p || 0))).map((item) => ({ name: item.filename, blob: item.blob }))
+        setOutputs(next)
+        pipelineStore.set({ sourceToolId: tool.id, blobs: next.map((item) => item.blob), names: next.map((item) => item.name), mimeType: next[0]?.blob.type || 'application/octet-stream' })
       } else if (tool.engine === 'archive-worker') {
         const next = (await runArchiveInWorker(files, tool.operation, values, ({ progress: p }) => setProgress(p || 0))).map((item) => ({ name: item.filename, blob: item.blob }))
         setOutputs(next)

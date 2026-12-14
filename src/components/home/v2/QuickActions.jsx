@@ -1,23 +1,24 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Star } from 'lucide-react'
-import { tools } from '../../../data/tools'
+import { allViewTools } from '../../../utils/toolCatalog'
 import { getFavorites, toggleFavorite, FAVORITES_EVENT } from '../../../utils/favorites'
 import { recordToolUse } from '../../../utils/recentTools'
 
 const FEATURED = [
   '/compress',
   '/convert',
-  '/compress-pdf',
   '/merge-pdf',
-  '/heic-to-jpg',
-  '/image-to-pdf',
-  '/word-to-pdf',
   '/split-pdf',
-  '/compress-video',
-  '/mp4-to-mp3',
-  '/scanner',
-  '/share',
+  '/tools/csv-to-json',
+  '/tools/json-formatter',
+  '/tools/password-16',
+  '/tools/unit-length-m-to-cm',
+  '/tools/create-zip',
+  '/tools/count-words',
+  '/tools/qr-code-generator',
+  '/tools/audio-trimmer',
+  '/tools/remove-background',
 ]
 
 const SHORT = {
@@ -29,13 +30,22 @@ const SHORT = {
   '/image-to-pdf': 'Turn images into a PDF',
   '/word-to-pdf': 'Docs to clean PDFs',
   '/split-pdf': 'Split pages into files',
+  '/tools/csv-to-json': 'CSV, TSV and data files',
+  '/tools/json-formatter': 'Format JSON instantly',
+  '/tools/password-16': 'Generate strong passwords',
+  '/tools/unit-length-m-to-cm': 'Convert measurements',
+  '/tools/create-zip': 'Bundle files into ZIP',
+  '/tools/count-words': 'Count words and characters',
+  '/tools/qr-code-generator': 'Create downloadable QR codes',
+  '/tools/audio-trimmer': 'Trim audio locally',
+  '/tools/remove-background': 'Transparent or white background',
   '/compress-video': 'Shrink video files',
   '/mp4-to-mp3': 'Pull audio from video',
   '/scanner': 'Scan with your camera',
   '/share': 'Send files peer-to-peer',
 }
 
-const byHref = new Map(tools.map((t) => [t.href, t]))
+const byHref = new Map(allViewTools.map((t) => [t.href, t]))
 
 export default function QuickActions() {
   const navigate = useNavigate()
