@@ -118,6 +118,7 @@ export default function FindToolCard() {
   }, [])
 
   const allTools = [...tools, ...registrySearchTools].filter((tool, index, list) => list.findIndex((item) => item.href === tool.href) === index)
+  const readyTools = allTools.filter((tool) => !tool.seoOnly && !tool.hideFromDrawer)
   useEffect(() => {
     const onKey = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -178,7 +179,7 @@ export default function FindToolCard() {
 
       <h1 id="fx-search-title" className="fx-panel-title">What do you need to do?</h1>
       <p className="fx-panel-sub">
-        Search by tool, file type or plain words. {allTools.length} tools are ready in this tab.
+        Search by tool, file type or plain words. {readyTools.length} ready-to-use tools across {new Set(readyTools.map((tool) => tool.category)).size} categories.
       </p>
 
       <div className="hv-search">
@@ -253,9 +254,9 @@ export default function FindToolCard() {
       </div>
 
       <div className="fx-panel-foot">
-        <span>{allTools.length} tools</span>
-        <span>{new Set(allTools.map((tool) => tool.category)).size} categories</span>
-        <span>Works offline</span>
+        <span>{readyTools.length} tools</span>
+        <span>{new Set(readyTools.map((tool) => tool.category)).size} categories</span>
+        <span>No file uploads</span>
         <kbd>⌘K</kbd>
       </div>
     </section>

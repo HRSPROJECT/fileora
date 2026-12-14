@@ -1,7 +1,8 @@
 import { defineTool } from '../helpers'
-import type { ToolDefinition } from '../types'
+import type { ControlField, ToolDefinition } from '../types'
 const t = (slug: string, title: string, op: string, sample: string, params: Record<string, unknown> = {}): ToolDefinition => defineTool({ id: slug, slug, title, shortDesc: `${title} instantly.`, category: 'security', engine: 'pure-ts', operation: op, inputMode: 'text', sampleInput: sample, presetParams: params, acceptedMimes: ['text/plain'], seo: { metaTitle: `${title} — Fileora`, metaDescription: `${title} locally.`, howToSteps: ['Paste input','Run','Copy'], faqs: [{ q: 'Is this secure?', a: 'Processing stays in your browser.' }], specs: { private: 'true' } } })
 const hashes = [['sha256','SHA-256','SHA-256'],['sha384','SHA-384','SHA-384'],['sha512','SHA-512','SHA-512'],['sha1','SHA-1','SHA-1']]
+const hmacControls: ControlField[] = [{ type: 'text', id: 'secretKey', label: 'Secret key', placeholder: 'Enter your secret key' }]
 export const securityTools: ToolDefinition[] = [
   ...hashes.map(([slug,label,algo]) => t(`${slug}-hash`, `${label} Hash`, 'hash', 'hello', { algo })),
   ...hashes.map(([slug,label,algo]) => t(`${slug}-checksum`, `${label} Checksum`, 'hash', 'fileora', { algo })),
@@ -20,8 +21,8 @@ export const securityTools: ToolDefinition[] = [
   t('caesar-7','Caesar +7','caesar','abc',{shift:7}), t('caesar-10','Caesar +10','caesar','abc',{shift:10}),
   t('caesar-15','Caesar +15','caesar','abc',{shift:15}), t('caesar-20','Caesar +20','caesar','abc',{shift:20}),
   t('sha1-hash-pro','SHA-1 Hash Pro','hash','abc',{algo:'SHA-1'}), t('sha384-hash-pro','SHA-384 Hash Pro','hash','abc',{algo:'SHA-384'}),
-  t('hmac-sha256','HMAC SHA-256','hmac','hello',{algo:'SHA-256',secretKey:'fileora'}),
-  t('hmac-sha512','HMAC SHA-512','hmac','hello',{algo:'SHA-512',secretKey:'fileora'}),
+  { ...t('hmac-sha256','HMAC SHA-256','hmac','hello',{algo:'SHA-256'}), controlsSchema: hmacControls },
+  { ...t('hmac-sha512','HMAC SHA-512','hmac','hello',{algo:'SHA-512'}), controlsSchema: hmacControls },
   t('ulid-generator','ULID Generator','ulid',''),
   t('nanoid-generator','NanoID Generator','nanoid','',{length:21}),
 ]

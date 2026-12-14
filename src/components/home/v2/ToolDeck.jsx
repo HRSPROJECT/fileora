@@ -41,12 +41,11 @@ export default function ToolDeck() {
   const countFor = (id) => (id === 'popular' ? FEATURED.length : allTools.filter((tool) => tool.category === id && !tool.hideFromDrawer && !tool.seoOnly).length)
 
   const allRows = useMemo(() => {
-    const rows = active === 'popular' ? FEATURED.map((href) => byHref.get(href)).filter(Boolean) : allTools.filter((tool) => tool.category === active)
+    const rows = active === 'popular' ? FEATURED.map((href) => byHref.get(href)).filter(Boolean) : allTools.filter((tool) => tool.category === active && !tool.hideFromDrawer && !tool.seoOnly)
     const q = query.trim().toLowerCase()
     return q ? rows.filter((tool) => `${tool.title} ${tool.href} ${tool.description || ''}`.toLowerCase().includes(q)) : rows
   }, [active, allTools, byHref, query])
-  const visibleRows = expanded || query ? allRows : allRows.filter((tool) => !tool.hideFromDrawer)
-  const rows = expanded || query ? allRows : visibleRows.slice(0, 24)
+  const rows = expanded || query ? allRows : allRows.slice(0, 24)
   const iconFor = (tool) => tool.icon || (() => { const slug = tool.href || ''; if (slug.includes('length')) return <Ruler size={18} />; if (slug.includes('weight')) return <Scale size={18} />; if (slug.includes('data-storage') || slug.includes('unit-data')) return <HardDrive size={18} />; if (slug.includes('temperature')) return <Thermometer size={18} />; if (slug.includes('speed')) return <Gauge size={18} />; if (slug.includes('time-converter') || slug.includes('unit-time')) return <Clock size={18} />; if (slug.includes('percentage')) return <Percent size={18} />; return null })() || (tool.category === 'pdf' ? <FileText size={18} /> : tool.category === 'image' ? <ImageIcon size={18} /> : tool.category === 'video' || tool.category === 'audio' ? <Film size={18} /> : tool.category === 'archive' ? <Archive size={18} /> : tool.category === 'ai' ? <Sparkles size={18} /> : tool.category === 'security' ? <KeyRound size={18} /> : tool.category === 'design' ? <Palette size={18} /> : tool.category === 'text' ? <Type size={18} /> : tool.category === 'dev' || tool.category === 'data' ? <Shuffle size={18} /> : <Wrench size={18} />)
 
   const tab = TABS.find((item) => item.id === active) || TABS[0]
@@ -95,7 +94,7 @@ export default function ToolDeck() {
             <input className="fx-deck-filter" value={query} onChange={(e) => { setQuery(e.target.value); setExpanded(false) }} placeholder="Filter this category..." aria-label="Filter tools" />
             <span className="fx-folder-count">{String(allRows.length).padStart(2, '0')}</span>
             <p>{tab.blurb}</p>
-            <span className="fx-folder-note"><i aria-hidden="true" /> On-device only</span>
+          <span className="fx-folder-note"><i aria-hidden="true" /> Your files stay on device</span>
           </div>
 
           <div className="fx-tool-list">

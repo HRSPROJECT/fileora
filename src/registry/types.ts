@@ -42,7 +42,7 @@ export interface ToolDefinition {
   magicBytes?: MagicSignature[]
   relatedSlugs?: string[]
   inputMode?: 'file' | 'text' | 'file-or-text'
-  uiVariant?: 'split-code' | 'live-generator' | 'color-studio' | 'unit-converter' | 'workspace'
+  uiVariant?: 'split-code' | 'live-generator' | 'color-studio' | 'unit-converter' | 'number-input' | 'date-input' | 'workspace'
   sampleInput?: string
   seo: ToolSEO
   /** Existing React route while a tool is being migrated into the registry. */
@@ -50,4 +50,8 @@ export interface ToolDefinition {
   hideFromDrawer?: boolean
   seoOnly?: boolean
   searchHidden?: boolean
+  /** A truthful user-facing processing note for remote model or network dependencies. */
+  processingNote?: string
+  /** Date the public page content was materially updated (YYYY-MM-DD). */
+  lastModified?: string
 }

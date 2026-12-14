@@ -53,6 +53,7 @@ function personalizedDescription(tool) {
   if (/video to subtitles|subtitle|caption/.test(lower)) return 'Turn spoken audio in a video into timestamped subtitles. Export SRT and WebVTT captions for your editor.'
   if (/audio to text|transcri/.test(lower)) return 'Transcribe speech from an audio file into editable text, processed on your device.'
   if (/ocr|image to text|pdf to text/.test(lower)) return 'Recognize text in a scan or document, then copy or download the extracted text.'
+  if (tool.slug === 'remove-background') return 'Remove a photo background online with a free AI background remover. Create a transparent PNG or add a white, black, or custom color background; your image is processed in the browser and never uploaded.'
   if (/background/.test(lower)) return 'Remove or replace the background of a photo and download the cut-out image.'
   if (/merge|combine/.test(lower)) return `Combine ${tool.category === 'pdf' ? 'PDFs' : 'files'} in the order you choose, then download the finished file.`
   if (/split|extract pages/.test(lower)) return 'Choose the pages or sections to keep and download the extracted files.'
@@ -87,7 +88,9 @@ export function getPersonalizedSeo(tool) {
       'Run it and download the result',
     ]
   const { private: privateFlag, ...providedSpecs } = tool.seo?.specs || {}
-  const specs = { ...providedSpecs, privacy: '100% client-side', uploads: 'None' }
+  const remoteModel = /ai-worker/.test(tool.engine || '')
+  const localProcessing = tool.engine !== 'legacy-adapter'
+  const specs = { ...providedSpecs, privacy: remoteModel ? 'Processed in browser; model loads from a third-party CDN' : localProcessing ? '100% client-side' : 'Runs on Fileora', uploads: remoteModel ? 'Input stays in browser; model downloaded on first use' : localProcessing ? 'None' : 'Handled by Fileora tool' }
   if (privateFlag && !specs.privacy) specs.privacy = '100% client-side'
   if (tool.acceptedMimes?.length && !specs.formats) {
     const formats = [...new Set(tool.acceptedMimes.map((mime) => MIME_LABELS[mime]).filter(Boolean))]
@@ -95,9 +98,8 @@ export function getPersonalizedSeo(tool) {
   }
   const existingFaqs = tool.seo?.faqs || []
   const hasUploadFaq = existingFaqs.some((f) => /upload/i.test(f.q))
-  const faqs = hasUploadFaq
-    ? existingFaqs
-    : [...existingFaqs, { q: `Does ${tool.title} upload my file?`, a: 'No. It runs locally in your browser.' }]
+  const uploadFaq = { q: `Does ${tool.title} upload my file?`, a: remoteModel ? 'Your input is processed in your browser and is not uploaded to Fileora. The AI model is downloaded from a third-party CDN and may require an internet connection on first use.' : localProcessing ? 'No. It runs locally in your browser.' : 'This specialized Fileora tool processes the file through its dedicated interface.' }
+  const faqs = hasUploadFaq ? existingFaqs : [...existingFaqs, uploadFaq]
   const description = personalizedDescription(tool)
   return { steps, specs, faqs, description }
 }

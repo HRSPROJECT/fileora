@@ -5,7 +5,7 @@ import puppeteer from 'puppeteer';
 import express from 'express';
 import { bundledArticles } from '../src/content/articles/bundled.js';
 import { filterPublished } from '../src/lib/publish.mjs';
-import { getAllTags, slugifyTag } from '../src/lib/articleHelpers.js';
+import { getAllTags, getArticlesByTag, slugifyTag } from '../src/lib/articleHelpers.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -59,6 +59,7 @@ const routeFileMap = {
 };
 
 const publishedArticles = filterPublished(bundledArticles);
+const htmlEscape = (value = '') => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 for (const article of publishedArticles) {
   routeFileMap[`/blog/${article.slug}`] = 'BlogArticle.jsx';
 }
@@ -85,6 +86,9 @@ function extractHeadTags(jsxContent) {
   const metaRegex = /<meta\s+([^>]+?)\/>/gi;
   let match;
   while ((match = metaRegex.exec(inner)) !== null) {
+    // This tag depends on how many published posts a topic has. Static
+    // fallback adds it only for thin tag archives below.
+    if (/data-thin-tag=["']true["']/.test(match[1])) continue;
     tags.push(`<meta ${match[1].trim()} />`);
   }
 
@@ -114,6 +118,40 @@ function extractHeadTags(jsxContent) {
   }
 
   return tags.join('\n    ');
+}
+
+function articleHeadTags(article) {
+  const canonical = `https://fileora.tech/blog/${article.slug}`;
+  const title = `${article.title} | Fileora`;
+  const description = article.description || '';
+  const keywords = [article.keyword, ...(article.tags || []), 'fileora', 'free', 'no upload', 'browser'].filter(Boolean).join(', ');
+  const schema = {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: article.title,
+    description,
+    datePublished: article.date,
+    dateModified: article.publishAt || article.date,
+    author: { '@type': 'Organization', name: 'Fileora' },
+    publisher: { '@type': 'Organization', name: 'Fileora', logo: { '@type': 'ImageObject', url: 'https://fileora.tech/favicon.svg' } },
+    mainEntityOfPage: canonical,
+    keywords,
+  };
+  return [
+    `<title>${htmlEscape(title)}</title>`,
+    `<meta name="description" content="${htmlEscape(description)}" />`,
+    `<meta name="keywords" content="${htmlEscape(keywords)}" />`,
+    `<link rel="canonical" href="${canonical}" />`,
+    `<meta property="og:title" content="${htmlEscape(article.title)}" />`,
+    `<meta property="og:description" content="${htmlEscape(description)}" />`,
+    `<meta property="og:url" content="${canonical}" />`,
+    '<meta property="og:type" content="article" />',
+    '<meta property="og:image" content="https://fileora.tech/og-image.png" />',
+    '<meta name="twitter:card" content="summary_large_image" />',
+    `<meta name="twitter:title" content="${htmlEscape(title)}" />`,
+    `<meta name="twitter:description" content="${htmlEscape(description)}" />`,
+    `<script type="application/ld+json">${JSON.stringify(schema).replace(/</g, '\\u003c')}</script>`,
+  ].join('\n    ');
 }
 
 function extractHeadingsOutline(jsxContent, route) {
@@ -149,7 +187,9 @@ function staticPrerender() {
       pageJsx = fs.readFileSync(pagePath, 'utf8');
     }
 
-    const routeHeadTags = pageJsx ? extractHeadTags(pageJsx) : '';
+    const articleMatch = route.match(/^\/blog\/([^/]+)$/);
+    const routeArticle = articleMatch && publishedArticles.find((article) => article.slug === articleMatch[1]);
+    const routeHeadTags = routeArticle ? articleHeadTags(routeArticle) : pageJsx ? extractHeadTags(pageJsx) : '';
     const headingsOutline = pageJsx ? extractHeadingsOutline(pageJsx, route) : '';
 
     let html = templateHtml;
@@ -167,6 +207,11 @@ function staticPrerender() {
         '<meta charset="UTF-8" />',
         `<meta charset="UTF-8" />\n    ${routeHeadTags}`
       );
+    }
+
+    const tagMatch = route.match(/^\/blog\/tag\/([^/]+)$/);
+    if (tagMatch && getArticlesByTag(publishedArticles, tagMatch[1]).length < 3) {
+      html = html.replace('</head>', '<meta name="robots" content="noindex,follow" /></head>');
     }
 
     // Inject semantic outline into #root without inline styles

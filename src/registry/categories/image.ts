@@ -3,13 +3,21 @@ import { legacyAdapter, workerTool } from '../helpers'
 
 const imageMimes = ['image/']
 const quality: ControlField[] = [{ type: 'range', id: 'quality', label: 'Quality', min: 10, max: 95, defaultValue: 80 }]
+const compressControls: ControlField[] = [
+  ...quality,
+  { type: 'select', id: 'format', label: 'Output format', defaultValue: 'webp', options: [{ label: 'WebP · smaller', value: 'webp' }, { label: 'JPG', value: 'jpg' }, { label: 'PNG · lossless', value: 'png' }] },
+]
 const maxWidth: ControlField[] = [{ type: 'number', id: 'maxWidth', label: 'Max width', min: 1, defaultValue: 1920, unit: 'px' }]
+const cropControls: ControlField[] = [
+  { type: 'number', id: 'width', label: 'Crop width', min: 1, defaultValue: 800, unit: 'px' },
+  { type: 'number', id: 'height', label: 'Crop height', min: 1, defaultValue: 800, unit: 'px' },
+]
 const format: ControlField[] = [{ type: 'select', id: 'format', label: 'Output format', defaultValue: 'webp', options: [
   { label: 'WebP', value: 'webp' }, { label: 'JPG', value: 'jpg' }, { label: 'PNG', value: 'png' }, { label: 'AVIF', value: 'avif' },
 ] }]
 
 export const imageTools = [
-  workerTool('compress', 'Image Compressor', 'image', 'image-worker', 'compress', imageMimes, quality, ['resize', 'convert', 'image-to-pdf']),
+  workerTool('compress', 'Image Compressor', 'image', 'image-worker', 'compress', imageMimes, compressControls, ['resize', 'convert', 'image-to-pdf']),
   workerTool('resize', 'Image Resizer', 'image', 'image-worker', 'resize', imageMimes, maxWidth, ['compress', 'convert', 'passport-photo']),
   workerTool('convert', 'Image Converter', 'image', 'image-worker', 'convert', imageMimes, format, ['compress', 'resize', 'image-to-pdf']),
   legacyAdapter('heic-to-jpg', 'HEIC to JPG', 'image', '/heic-to-jpg', ['image/heic', 'image/heif'], ['compress', 'convert']),
@@ -36,7 +44,7 @@ const social = [
   ['zoom-background','Zoom Background Resizer',1920,1080], ['teams-background','Teams Background Resizer',1920,1080],
   ['shopify-product','Shopify Product Image Resizer',2048,2048], ['etsy-listing','Etsy Listing Image Resizer',2000,2000],
 ] as const
-const resizeTools = social.map(([slug,title,width,height]) => workerTool(slug, title, 'image', 'image-worker', 'resize', ['image/'], [], ['compress','convert'], { width, height }))
+const resizeTools = social.map(([slug,title,width,height]) => workerTool(slug, title, 'image', 'image-worker', 'resize', ['image/'], [], ['compress','convert'], { width, height, fit: 'contain' }))
 const edits = [
   ['bulk-image-compressor','Bulk Image Compressor','compress',{}], ['crop-image','Crop Image','crop',{width:800,height:800}],
   ['rotate-90','Rotate Image 90°','transform',{rotate:90}], ['rotate-180','Rotate Image 180°','transform',{rotate:180}],
@@ -49,5 +57,5 @@ const edits = [
   ['flip-image','Flip Image','transform',{flipH:true}], ['image-filter','Image Filter','filter',{grayscale:true}],
   ['image-compress-bulk','Bulk Compress Images','compress',{}], ['image-inspector','Image Dimensions Viewer','inspect-metadata',{}],
 ] as const
-const editTools = edits.map(([slug,title,operation,params]) => workerTool(slug, title, 'image', 'image-worker', operation, ['image/'], [], ['compress'], params))
+const editTools = edits.map(([slug,title,operation,params]) => workerTool(slug, title, 'image', 'image-worker', operation, ['image/'], operation === 'crop' ? cropControls : [], ['compress'], params))
 imageTools.push(...formatTools, ...resizeTools, ...editTools)

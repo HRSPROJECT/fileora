@@ -49,6 +49,7 @@ export default function BlogTag() {
         <title>{title}</title>
         <meta name="description" content={description} />
         <meta name="keywords" content={`${tagLabel}, fileora, ${tagLabel.toLowerCase()} guide, free online, no upload`} />
+        {posts.length < 3 && <meta name="robots" content="noindex,follow" data-thin-tag="true" />}
         <link rel="canonical" href={canonical} data-rh="true" />
         <meta property="og:title" content={title} />
         <meta property="og:description" content={description} />

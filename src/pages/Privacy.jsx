@@ -27,6 +27,9 @@ export default function Privacy() {
           <p className="tool-description-para">
             The only exception is <strong>P2P Share</strong>, which uses the internet to help two browsers find each other. File content still transfers peer-to-peer and is not stored on Fileora servers.
           </p>
+          <p className="tool-description-para">
+            Some AI tools download model files from third-party providers when needed. The model download may require an internet connection; your selected file is processed in the browser and is not sent with that download.
+          </p>
         </section>
 
         <section className="tool-description-section">

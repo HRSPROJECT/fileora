@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import JSZip from 'jszip'
-import { ArrowLeftRight, Download, FileArchive, Loader, Play, RefreshCw, Share2, Shield } from 'lucide-react'
+import { ArrowLeftRight, Download, FileArchive, Loader, Play, Share2, Shield, X } from 'lucide-react'
 import type { ControlField, ToolDefinition } from '../registry/types'
 import { getRegistryContinueTools } from '../registry/tools-registry'
 import { getPersonalizedSeo } from '../registry/personalized-copy'
@@ -21,10 +21,13 @@ import { useWorkflowHandoff } from '../hooks/useWorkflowHandoff'
 
 type RunnerProps = { tool: ToolDefinition; initialFiles?: File[] }
 type Output = { name: string; blob: Blob }
+const EMPTY_FILES: File[] = []
 
 const initialValues = (tool: ToolDefinition) => {
   const values: Record<string, unknown> = { ...(tool.presetParams || {}) }
-  for (const control of tool.controlsSchema || []) values[control.id] = control.defaultValue
+  for (const control of tool.controlsSchema || []) {
+    if (!(control.id in values)) values[control.id] = control.defaultValue
+  }
   return values
 }
 
@@ -111,7 +114,7 @@ function OutputDownload({ blob, name }: { blob: Blob; name: string }) {
   return <a className="btn btn-secondary" href={url || undefined} download={name}><Download size={15} /> Download</a>
 }
 
-export default function DynamicToolRunner({ tool, initialFiles = [] }: RunnerProps) {
+export default function DynamicToolRunner({ tool, initialFiles = EMPTY_FILES }: RunnerProps) {
   const navigate = useNavigate()
   const { setFileToShare } = useShare() as { setFileToShare: (file: File) => void }
   const { startHandoff } = useWorkflow() as { startHandoff: (payload: Record<string, unknown>) => void }
@@ -120,30 +123,47 @@ export default function DynamicToolRunner({ tool, initialFiles = [] }: RunnerPro
   const [values, setValues] = useState<Record<string, unknown>>(() => initialValues(tool))
   const [outputs, setOutputs] = useState<Output[]>([])
   const [running, setRunning] = useState(false)
+  const [progressDetail, setProgressDetail] = useState('')
+  const [notices, setNotices] = useState<string[]>([])
   const [error, setError] = useState('')
   const [progress, setProgress] = useState(0)
   const [textInput, setTextInput] = useState(tool.sampleInput || '')
   const [textOutput, setTextOutput] = useState('')
+  const [generatedReady, setGeneratedReady] = useState(false)
   const [unitFrom, setUnitFrom] = useState(String(tool.presetParams?.from || 'm'))
   const [unitTo, setUnitTo] = useState(String(tool.presetParams?.to || 'cm'))
   const helpText = useMemo(() => getPersonalizedSeo(tool).description, [tool])
   const outputFiles = useMemo(() => {
     const next = outputs.map(({ name, blob }) => new File([blob], name, { type: blob.type || 'application/octet-stream' }))
-    if (!next.length && textOutput) {
+    if (!next.length && textOutput && (!['password', 'pin', 'uuid', 'ulid', 'nanoid'].includes(tool.operation) || generatedReady)) {
       const ext = tool.operation === 'format-convert' ? String(tool.presetParams?.to || 'txt') : 'txt'
-      next.push(new File([textOutput], `${tool.slug}.${ext}`, { type: ext === 'json' ? 'application/json' : 'text/plain' }))
+      const type = ext === 'json' ? 'application/json' : ext === 'csv' ? 'text/csv' : ext === 'xml' ? 'application/xml' : 'text/plain'
+      next.push(new File([textOutput], `${tool.slug}.${ext}`, { type }))
     }
     return next
-  }, [outputs, textOutput, tool])
-  const related = useMemo(() => getRegistryContinueTools(tool, outputFiles.slice(0, 1)), [tool, outputFiles])
+  }, [outputs, textOutput, tool, generatedReady])
+  const related = useMemo(() => getRegistryContinueTools(tool, outputFiles), [tool, outputFiles])
 
   const receiveHandoff = useCallback(async (incoming: File[]) => {
     setFiles(incoming)
-    if (tool.engine === 'pure-ts' && incoming[0]) setTextInput(await incoming[0].text())
-  }, [tool.engine])
+    if ((tool.engine === 'pure-ts' || tool.inputMode === 'text') && incoming[0]) setTextInput(await incoming[0].text())
+  }, [tool.engine, tool.inputMode])
   useWorkflowHandoff(tool.slug, { onFiles: receiveHandoff })
 
-  useEffect(() => { setValues(initialValues(tool)); setUnitFrom(String(tool.presetParams?.from || 'm')); setUnitTo(String(tool.presetParams?.to || 'cm')) }, [tool])
+  useEffect(() => {
+    setValues(initialValues(tool))
+    setUnitFrom(String(tool.presetParams?.from || 'm'))
+    setUnitTo(String(tool.presetParams?.to || 'cm'))
+    setFiles(initialFiles)
+    setOutputs([])
+    setError('')
+    setProgress(0)
+    setProgressDetail('')
+    setNotices([])
+    setTextInput(tool.sampleInput || '')
+    setTextOutput('')
+    setGeneratedReady(false)
+  }, [tool, initialFiles])
 
   useEffect(() => {
     const handedOff = pipelineStore.takeHandoff(tool.slug)
@@ -151,12 +171,31 @@ export default function DynamicToolRunner({ tool, initialFiles = [] }: RunnerPro
   }, [tool.slug])
 
   const addFiles = useCallback((incoming: File[]) => {
-    setFiles((current) => [...current, ...incoming])
-    setError('')
-    setOutputs([])
-  }, [])
+    const accepted: File[] = []
+    const rejected: string[] = []
+    const extensionMimes: Record<string, string> = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', avif: 'image/avif', heic: 'image/heic', heif: 'image/heif', bmp: 'image/bmp', ico: 'image/x-icon', mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', mkv: 'video/x-matroska', mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4', ogg: 'audio/ogg', flac: 'audio/flac', zip: 'application/zip', txt: 'text/plain', csv: 'text/csv', json: 'application/json' }
+    for (const file of incoming) {
+      const extension = file.name.split('.').pop()?.toLowerCase() || ''
+      const mime = file.type || extensionMimes[extension] || ''
+      const matches = tool.acceptedMimes.some((pattern) => pattern === '*' || pattern === '*/*' || pattern === mime || (pattern.endsWith('/') && mime.startsWith(pattern)))
+      if (!matches) rejected.push(file.name)
+      else if (!file.size) rejected.push(`${file.name} (empty file)`)
+      else accepted.push(file)
+    }
+    if (accepted.length) {
+      setFiles((current) => (tool.engine === 'pure-ts' || tool.operation === 'text-to-pdf' || tool.operation === 'markdown-to-pdf' ? accepted.slice(-1) : [...current, ...accepted]))
+      setOutputs([])
+    }
+    setError(rejected.length ? `These files are not supported: ${rejected.join(', ')}` : '')
+  }, [tool.acceptedMimes])
 
-  const reset = () => { setFiles([]); setOutputs([]); setError(''); setProgress(0); setTextOutput('') }
+  const removeFile = (index: number) => {
+    setFiles((current) => current.filter((_, fileIndex) => fileIndex !== index))
+    setOutputs([])
+    setError('')
+  }
+
+  const reset = () => { setFiles([]); setOutputs([]); setError(''); setProgress(0); setTextOutput(''); setGeneratedReady(false); setTextInput(tool.sampleInput || ''); setNotices([]) }
 
 
   const shareResult = async () => {
@@ -182,11 +221,19 @@ export default function DynamicToolRunner({ tool, initialFiles = [] }: RunnerPro
 
   const continueWithTool = (target: ToolDefinition) => {
     if (!outputFiles.length) return
-    const accepted = outputFiles.filter((file) => target.acceptedMimes.some((pattern) =>
+    const accepts = (file: File) => target.acceptedMimes.some((pattern) =>
       pattern === '*' || pattern === '*/*' || pattern === file.type || (pattern.endsWith('/') && file.type.startsWith(pattern)),
-    ))
-    const handoffFiles = target.engine === 'pure-ts' ? accepted.slice(0, 1) : accepted
-    if (!handoffFiles.length) return
+    )
+    const acceptedFiles = outputFiles.filter(accepts)
+    const handoffFiles = target.engine === 'pure-ts' ? acceptedFiles.slice(0, 1) : acceptedFiles
+    if (!handoffFiles.length || !handoffFiles.every(accepts)) return
+    setOutputs([])
+    setError('')
+    setProgress(0)
+    setProgressDetail('')
+    setNotices([])
+    setTextOutput('')
+    setGeneratedReady(false)
     startHandoff({ files: handoffFiles, sourceToolId: tool.slug, sourceTitle: tool.title, targetToolId: target.slug })
     navigate(`/tools/${target.slug}`, { state: { workflowHandoff: true } })
   }
@@ -198,6 +245,7 @@ export default function DynamicToolRunner({ tool, initialFiles = [] }: RunnerPro
       const unitParams = tool.operation === 'unit' ? (() => { const group = UNIT_GROUPS[String(tool.presetParams?.group || 'length')] || UNIT_GROUPS.length; const fromUnit = group.find((u) => u.id === unitFrom) || group[0]; const toUnit = group.find((u) => u.id === unitTo) || group[1]; return { group: String(tool.presetParams?.group || 'length'), from: fromUnit.id, to: toUnit.id, factor: fromUnit.factor / Math.max(toUnit.factor, 1e-12) } })() : {}
       const result = await runPureTsTool(tool, { ...values, ...unitParams }, textInput)
       setTextOutput(result)
+      if (['password', 'pin', 'uuid', 'ulid', 'nanoid'].includes(tool.operation)) setGeneratedReady(true)
       setError('')
       pipelineStore.set({ sourceToolId: tool.id, blobs: [new Blob([result], { type: 'text/plain' })], names: [`${tool.slug}.txt`], mimeType: 'text/plain' })
     } catch (err) {
@@ -233,25 +281,33 @@ export default function DynamicToolRunner({ tool, initialFiles = [] }: RunnerPro
 
   const run = async () => {
     if (running) return
-    if (tool.engine !== 'pure-ts' && !files.length) return
-    setRunning(true); setError(''); setOutputs([]); setTextOutput(''); setProgress(0)
+    const textOnly = tool.inputMode === 'text'
+    if (tool.engine !== 'pure-ts' && !files.length && (!textOnly || !textInput.trim())) return
+    setRunning(true); setError(''); setOutputs([]); setTextOutput(''); setProgress(0); setProgressDetail('Preparing…'); setNotices([])
     try {
       if (tool.engine === 'pure-ts') {
         const { runPureTsTool } = await import('../engines/pureTsEngine')
         const unitParams = tool.operation === 'unit' ? (() => { const group = UNIT_GROUPS[String(tool.presetParams?.group || 'length')] || UNIT_GROUPS.length; const fromUnit = group.find((u) => u.id === unitFrom) || group[0]; const toUnit = group.find((u) => u.id === unitTo) || group[1]; return { group: String(tool.presetParams?.group || 'length'), from: fromUnit.id, to: toUnit.id, factor: fromUnit.factor / Math.max(toUnit.factor, 1e-12) } })() : {}
       const result = await runPureTsTool(tool, { ...values, ...unitParams }, textInput)
         setTextOutput(result)
+        setGeneratedReady(true)
         pipelineStore.set({ sourceToolId: tool.id, blobs: [new Blob([result], { type: 'text/plain' })], names: [`${tool.slug}.txt`], mimeType: 'text/plain' })
       } else if (tool.engine === 'media-worker') {
         const next: Output[] = []
         for (let index = 0; index < files.length; index += 1) {
           const file = files[index]
+          const operationParams = { ...tool.presetParams, ...values }
+          const mediaOperation = String(operationParams.operation || tool.operation)
+          const isAudio = mediaOperation.startsWith('audio-') || mediaOperation === 'extract-audio'
+          const outputFormat = String(operationParams.to || operationParams.format || (isAudio ? 'm4a' : 'mp4'))
           const result = await runMediaInWorker(file, {
-            operation: tool.operation,
-            ...values,
-            to: String(values.to || tool.presetParams?.to || 'mp4'),
-            quality: String(values.quality || 'original'),
-          }, ({ progress: p }) => setProgress(Math.round(((index + (p || 0) / 100) / files.length) * 100)))
+            ...operationParams,
+            operation: mediaOperation,
+            to: outputFormat,
+            format: String(operationParams.format || outputFormat),
+            quality: String(operationParams.quality || (mediaOperation.includes('compress') ? 'medium' : 'original')),
+          }, ({ progress: p, message }) => { setProgress(Math.round(((index + (p || 0) / 100) / files.length) * 100)); setProgressDetail(message || 'Processing media locally…') })
+          if (result.notice) setNotices((current) => [...current, result.notice!])
           next.push({ name: `${file.name.replace(/\.[^/.]+$/, '')}.${result.ext}`, blob: result.blob })
         }
         setOutputs(next)
@@ -259,17 +315,18 @@ export default function DynamicToolRunner({ tool, initialFiles = [] }: RunnerPro
       } else if (tool.engine === 'image-worker') {
         const next: Output[] = []
         for (const file of files) {
-          const result = await runImageInWorker(file, tool.operation, { ...values, quality: Number(values.quality || 80) }, ({ progress: p }) => setProgress(p || 0))
+          const operationParams = { ...tool.presetParams, ...values }
+          const result = await runImageInWorker(file, tool.operation, { ...operationParams, quality: Number(operationParams.quality || 80), faviconPack: tool.slug === 'app-icon' }, ({ progress: p, message }) => { setProgress(p || 0); setProgressDetail(message || 'Processing image locally…') })
           next.push(...result.map((item) => ({ name: item.filename, blob: item.blob })))
         }
         setOutputs(next)
         pipelineStore.set({ sourceToolId: tool.id, blobs: next.map((item) => item.blob), names: next.map((item) => item.name), mimeType: next[0]?.blob.type || 'application/octet-stream' })
       } else if (tool.engine === 'pdf-worker') {
-        const next = (await runPdfInWorker(files, tool.operation, values, ({ progress: p }) => setProgress(p || 0))).map((item) => ({ name: item.filename, blob: item.blob }))
+        const next = (await runPdfInWorker(files, tool.operation, { ...tool.presetParams, ...values, ...(textOnly ? { text: textInput } : {}) }, ({ progress: p, message }) => { setProgress(p || 0); setProgressDetail(message || 'Processing PDF locally…') })).map((item) => ({ name: item.filename, blob: item.blob }))
         setOutputs(next)
-        pipelineStore.set({ sourceToolId: tool.id, blobs: next.map((item) => item.blob), names: next.map((item) => item.name), mimeType: 'application/pdf' })
+        pipelineStore.set({ sourceToolId: tool.id, blobs: next.map((item) => item.blob), names: next.map((item) => item.name), mimeType: next[0]?.blob.type || 'application/pdf' })
       } else if (tool.engine === 'ai-worker') {
-        const next = (await runAiInWorker(files, tool.operation, values, ({ progress: p }) => setProgress(p || 0))).map((item) => ({ name: item.filename, blob: item.blob }))
+        const next = (await runAiInWorker(files, tool.operation, values, ({ progress: p, stage, detail }) => { setProgress(p || 0); setProgressDetail(detail || (stage === 'downloading-model' ? 'Loading the model for first use…' : 'Processing locally…')) })).map((item) => ({ name: item.filename, blob: item.blob }))
         setOutputs(next)
         pipelineStore.set({ sourceToolId: tool.id, blobs: next.map((item) => item.blob), names: next.map((item) => item.name), mimeType: next[0]?.blob.type || 'application/octet-stream' })
       } else if (tool.engine === 'archive-worker') {
@@ -300,12 +357,16 @@ export default function DynamicToolRunner({ tool, initialFiles = [] }: RunnerPro
           ) : variant === 'color-studio' ? (
             <div>
               <label className="registry-control"><span>Color input</span><input value={textInput} onChange={(event) => setTextInput(event.target.value)} placeholder="#ff0000" aria-label="Color input" /></label>
-              <div className="registry-color-preview" style={{ background: textInput.trim().startsWith('#') ? textInput.trim() : '#111827' }}><span>Aa — preview</span></div>
+              <div className="registry-color-preview" style={{ background: tool.operation === 'css-gradient' ? textOutput || '#111827' : textInput.trim().startsWith('#') ? textInput.trim() : '#111827' }}><span>Aa — preview</span></div>
               {textOutput && <p className="registry-color-output">{textOutput}</p>}
             </div>
+          ) : variant === 'date-input' ? (
+            <label className="registry-control"><span>Date of birth</span><input type="date" value={textInput} onChange={(event) => setTextInput(event.target.value)} max={new Date().toISOString().slice(0, 10)} /></label>
+          ) : variant === 'number-input' ? (
+            <label className="registry-control"><span>{tool.title}</span><input type="number" inputMode="decimal" value={textInput} onChange={(event) => setTextInput(event.target.value)} placeholder={tool.sampleInput || 'Enter a value'} /></label>
           ) : variant === 'split-code' ? (
             <div className="registry-split">
-              <label className="registry-control"><span>Input · {textInput.length} chars · {new Blob([textInput]).size} bytes</span><textarea value={textInput} onChange={(event) => setTextInput(event.target.value)} rows={10} placeholder={tool.sampleInput || 'Paste text or code...'} /></label>
+              <label className="registry-control"><span>{tool.operation === 'age' ? 'Date of birth' : `Input · ${textInput.length} chars · ${new Blob([textInput]).size} bytes`}</span>{tool.operation === 'age' ? <input type="date" value={textInput} onChange={(event) => setTextInput(event.target.value)} max={new Date().toISOString().slice(0, 10)} /> : <textarea value={textInput} onChange={(event) => setTextInput(event.target.value)} rows={10} placeholder={tool.sampleInput || 'Paste text or code...'} />}</label>
               <button type="button" className="btn btn-secondary registry-swap" onClick={swap}><ArrowLeftRight size={16} /> Swap Input ↔ Output</button>
               <label className="registry-control"><span>Output · {textOutput.length} chars</span><textarea value={textOutput} readOnly rows={10} placeholder="Live output..." /></label>
             </div>
@@ -315,21 +376,33 @@ export default function DynamicToolRunner({ tool, initialFiles = [] }: RunnerPro
               <textarea value={textInput} onChange={(event) => setTextInput(event.target.value)} rows={8} placeholder={tool.sampleInput || 'Paste text or enter a value...'} />
             </label>
           )
+        ) : tool.inputMode === 'text' ? (
+          <label className="registry-control"><span>Text to turn into a PDF</span><textarea value={textInput} onChange={(event) => setTextInput(event.target.value)} rows={12} placeholder="Paste or type the text you want in the PDF…" /></label>
         ) : (
-          <DropZone accept={tool.acceptedMimes.join(',')} multiple helpText={helpText} onFiles={addFiles} previewFile={undefined} error={undefined} />
+          <>
+            <DropZone
+              accept={tool.acceptedMimes.join(',')}
+              multiple={(tool.engine === 'pdf-worker' && tool.operation === 'merge') || (tool.engine === 'archive-worker' && tool.operation === 'create-zip') || tool.slug === 'compress' || tool.slug.startsWith('bulk-image-') || tool.slug === 'image-compress-bulk'}
+              helpText={helpText}
+              onFiles={addFiles}
+              previewFile={undefined}
+              error={error || undefined}
+            />
+            {tool.processingNote && <p className="registry-processing-note">{tool.processingNote}</p>}
+          </>
         )}
         {files.length > 0 && (
           <div className="registry-files">
             {files.map((file, index) => (
               <div key={`${file.name}-${index}`} className="registry-file-row">
-                <span>{file.name}</span><small>{formatBytes(file.size)}</small>
+                <span>{file.name}</span><small>{formatBytes(file.size)}</small><button type="button" className="btn btn-ghost" aria-label={`Remove ${file.name}`} onClick={() => removeFile(index)}><X size={15} /></button>
               </div>
             ))}
           </div>
         )}
       </div>
 
-      {(files.length > 0 || tool.engine === 'pure-ts') && (
+      {(files.length > 0 || tool.engine === 'pure-ts' || variant === 'unit-converter' || tool.inputMode === 'text') && (
         <div className="card registry-config">
           {(tool.controlsSchema || []).map((control) => (
             <Control key={control.id} control={control} value={values[control.id]} onChange={(value) => setValues((current) => ({ ...current, [control.id]: value }))} />
@@ -337,12 +410,13 @@ export default function DynamicToolRunner({ tool, initialFiles = [] }: RunnerPro
           <div className="registry-actions">
             {tool.sampleInput && <button type="button" className="btn btn-secondary" onClick={() => setTextInput(tool.sampleInput || '')}>Try realistic sample</button>}
             <button type="button" className="btn btn-primary btn-gradient" onClick={run} disabled={running}>
-              {running ? <Loader size={18} className="spinner" /> : <Play size={18} />} {running ? `Processing ${progress}%` : `Run ${tool.title}`}
+              {running ? <Loader size={18} className="spinner" /> : <Play size={18} />} {running ? `${progressDetail} ${progress}%` : `Run ${tool.title}`}
             </button>
             <button type="button" className="btn btn-secondary" onClick={reset}>Clear</button>
           </div>
           {running && <div className="registry-progress"><div style={{ width: `${progress}%` }} /></div>}
           {error && <p className="error-message">{error}</p>}
+          {notices.map((notice) => <p className="notice-message" key={notice}>{notice}</p>)}
         </div>
       )}
 
@@ -360,7 +434,7 @@ export default function DynamicToolRunner({ tool, initialFiles = [] }: RunnerPro
 
       {outputs.length > 0 && (
         <div className="card registry-output">
-          <div className="registry-output-head"><Shield size={15} /> Processed offline</div>
+          <div className="registry-output-head"><Shield size={15} /> Result ready on this device</div>
           {outputs.map((output) => {
             return (
               <div key={output.name} className="registry-file-row">

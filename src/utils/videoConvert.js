@@ -41,7 +41,7 @@ const QUALITY_LEVEL = {
  * pipeline. When possible Mediabunny copies packets instead of re-encoding.
  */
 export const convertMedia = async (file, options = {}) => {
-  const { operation = 'convert', to = 'mp4', format, quality = 'original', height, width, rotate, flip, mute, start, end, speed, onProgress } = options
+  const { operation = 'convert', to = 'mp4', format, quality = 'original', height, width, rotate, flip, flipH, mute, start, end, speed, maxMB, onProgress } = options
   const input = new Input({ formats: ALL_FORMATS, source: new BlobSource(file) })
   try {
     if (operation === 'inspect-media') {
@@ -50,22 +50,31 @@ export const convertMedia = async (file, options = {}) => {
       const blob = new Blob([JSON.stringify(info, null, 2)], { type: 'application/json' })
       return { blob, ext: 'json', mime: 'application/json' }
     }
-    const isAudio = operation === 'extract-audio' || operation === 'audio-convert' || operation === 'audio-compress'
+    const isAudio = operation === 'extract-audio' || operation === 'audio-convert' || operation === 'audio-compress' || operation === 'audio-trim' || operation === 'audio-speed'
     const outputFormat = isAudio ? makeAudioOutputFormat(format || to) : makeOutputFormat(to)
     const output = new Output({ format: outputFormat, target: new BufferTarget() })
     const videoOptions = {}
-    if (height) videoOptions.height = Math.round(Number(height) / 2) * 2
+    const targetHeight = height || (maxMB ? (Number(maxMB) <= 10 ? 480 : Number(maxMB) <= 16 ? 576 : 720) : undefined)
+    if (targetHeight) videoOptions.height = Math.round(Number(targetHeight) / 2) * 2
     if (width) videoOptions.width = Math.round(Number(width) / 2) * 2
     if (rotate) videoOptions.rotate = Number(rotate)
-    if (flip) videoOptions.flip = true
+    if (flip || flipH) videoOptions.flip = true
     if (quality !== 'original') videoOptions.quality = new Quality(quality)
+    else if (maxMB) videoOptions.quality = new Quality('low')
     const audioOptions = {}
-    if (mute) audioOptions.discard = true
+    if (mute || operation === 'mute-video') audioOptions.discard = true
     if (quality !== 'original' && !mute) audioOptions.quality = new Quality(quality)
-    const speedValue = Number(speed || 1)
+    const speedValue = Math.max(0.25, Math.min(4, Number(speed || 1)))
     if (speedValue !== 1) {
       const audioTrack = await input.getPrimaryAudioTrack()
-      if (audioTrack && operation !== 'audio-speed') throw new Error('Speed change with audio is not supported cleanly in this browser yet. Remove the audio or use 1x.')
+      let firstAudioTimestamp = null
+      if (audioTrack) {
+        audioOptions.process = (sample) => {
+          if (firstAudioTimestamp === null) firstAudioTimestamp = sample.timestamp
+          sample.setTimestamp(Math.max(0, (sample.timestamp - firstAudioTimestamp) / speedValue))
+          return sample
+        }
+      }
       let firstTimestamp = null
       videoOptions.process = (sample) => {
         if (firstTimestamp === null) firstTimestamp = sample.timestamp
@@ -86,7 +95,12 @@ export const convertMedia = async (file, options = {}) => {
     const buffer = output.target.buffer
     if (!buffer) throw new Error('The converted media could not be finalized.')
     const ext = isAudio ? (format || to || 'm4a') : outputFormat.fileExtension?.replace(/^\./, '') || to
-    return { blob: new Blob([buffer], { type: outputFormat.mimeType }), ext, mime: outputFormat.mimeType }
+    const blob = new Blob([buffer], { type: outputFormat.mimeType })
+    const targetBytes = Number(maxMB) * 1024 * 1024
+    const notice = maxMB && blob.size > targetBytes
+      ? `The file is still ${ (blob.size / (1024 * 1024)).toFixed(1) } MB after conversion; this browser could not reach the ${maxMB} MB target.`
+      : undefined
+    return { blob, ext, mime: outputFormat.mimeType, notice }
   } finally { input.dispose?.() }
 }
 

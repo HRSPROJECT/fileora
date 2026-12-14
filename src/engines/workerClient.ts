@@ -1,5 +1,5 @@
 export type WorkerOutput = { blob: Blob; filename: string }
-export type WorkerProgress = { progress?: number; message?: string }
+export type WorkerProgress = { progress?: number; message?: string; detail?: string; stage?: string }
 
 export const runWorker = (
   worker: Worker,
@@ -9,7 +9,7 @@ export const runWorker = (
   const done = (fn: () => void) => { worker.terminate(); fn() }
   worker.onmessage = (event) => {
     const data = event.data
-    if (data?.type === 'progress') onProgress?.(data)
+    if (data?.type === 'progress' || data?.type === 'stage') onProgress?.(data)
     else if (data?.type === 'done') done(() => resolve(data.outputs || [{ blob: data.blob, filename: data.filename }]))
     else if (data?.type === 'error') done(() => reject(new Error(data.message)))
   }

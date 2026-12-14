@@ -18,6 +18,7 @@ const isClone = (tool: ToolDefinition) => {
   const slug = tool.slug
   if (FLAGSHIP_SLUGS.has(slug)) return false
   if (slug.startsWith('unit-')) return true
+  if (/^image-(jpg|png|webp|avif|bmp|ico)-to-(jpg|png|webp|avif|bmp|ico)$/.test(slug)) return false
   if (slug.startsWith('image-') && slug.includes('-to-')) return true
   if (/instagram|youtube|linkedin|twitter|facebook|pinterest|tiktok|favicon-|app-icon|whatsapp-dp|telegram-dp|discord-avatar|github-avatar|zoom-background|teams-background|shopify|etsy/.test(slug)) return true
   if (/resize-(1080p|720p|480p|360p)|resize-video|video-(720p|1080p|480p|360p)-resizer|rotate-video|speed-|inspector|mute-video-2|discord-10mb|whatsapp-video|email-25mb/.test(slug)) return true
@@ -25,7 +26,24 @@ const isClone = (tool: ToolDefinition) => {
   if (tool.presetParams && ('format' in tool.presetParams || 'to' in tool.presetParams) && slug.includes('-to-') && !FLAGSHIP_SLUGS.has(slug)) return true
   return false
 }
-export const toolsRegistry: ToolDefinition[] = [...pdfTools, ...imageTools, ...videoTools, ...legacyTools, ...extraTools, ...utilityTools, ...devTools, ...dataTools, ...textTools, ...securityTools, ...designTools, ...audioTools, ...aiTools].map((tool) => (isClone(tool) ? { ...tool, hideFromDrawer: true, seoOnly: true } : tool))
+const rawTools = [...pdfTools, ...imageTools, ...videoTools, ...legacyTools, ...extraTools, ...utilityTools, ...devTools, ...dataTools, ...textTools, ...securityTools, ...designTools, ...audioTools, ...aiTools]
+const stableValue = (value: unknown): string => {
+  if (Array.isArray(value)) return `[${value.map(stableValue).join(',')}]`
+  if (value && typeof value === 'object') return `{${Object.entries(value as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b)).map(([key, item]) => `${JSON.stringify(key)}:${stableValue(item)}`).join(',')}}`
+  return JSON.stringify(value)
+}
+const seenOperations = new Set<string>()
+const seenLegacyHrefs = new Set<string>()
+export const toolsRegistry: ToolDefinition[] = rawTools.map((tool) => {
+  const operationKey = `${tool.engine}:${tool.operation}:${stableValue(tool.presetParams || {})}`
+  const duplicateOperation = tool.engine !== 'legacy-adapter' && !/^image-(jpg|png|webp|avif|bmp|ico)-to-(jpg|png|webp|avif|bmp|ico)$/.test(tool.slug) && seenOperations.has(operationKey)
+  const duplicateLegacyRoute = Boolean(tool.legacyHref && seenLegacyHrefs.has(tool.legacyHref))
+  seenOperations.add(operationKey)
+  if (tool.legacyHref) seenLegacyHrefs.add(tool.legacyHref)
+  return isClone(tool) || duplicateOperation || duplicateLegacyRoute
+    ? { ...tool, hideFromDrawer: true, seoOnly: true }
+    : tool
+})
 
 const bySlug = new Map(toolsRegistry.map((tool) => [tool.slug, tool]))
 const byId = new Map(toolsRegistry.map((tool) => [tool.id, tool]))
@@ -83,19 +101,27 @@ export const getRegistryContinueTools = (tool: ToolDefinition, files: File[], li
   }))
   const fallback = [...mimeKeys].flatMap((mime) => NEXT_BY_MIME[mime] || [])
   const seen = new Set<string>([tool.slug])
-  const compatible = (slugs: string[]) => {
-    const next: ToolDefinition[] = []
-    for (const slug of slugs) {
-      if (seen.has(slug)) continue
-      seen.add(slug)
-      const candidate = getToolBySlug(slug)
-      if (!candidate || candidate.hideFromDrawer || candidate.seoOnly) continue
-      if (!files.every((file) => acceptsOutput(candidate, file))) continue
+  const next: ToolDefinition[] = []
+  const addCompatible = (candidates: ToolDefinition[]) => {
+    for (const candidate of candidates) {
+      if (next.length >= limit) break
+      if (seen.has(candidate.slug) || candidate.hideFromDrawer || candidate.seoOnly) continue
+      if (!files.some((file) => acceptsOutput(candidate, file))) continue
+      seen.add(candidate.slug)
       next.push(candidate)
-      if (next.length === limit) break
     }
-    return next
   }
-  const explicit = compatible(tool.relatedSlugs || [])
-  return explicit.length ? explicit : compatible(fallback)
+
+  // Related tools are ordered editorially, but one bad MIME match should not
+  // hide later useful actions (especially when a tool emits several files).
+  const compatibleFiles = (candidate: ToolDefinition) => files.filter((file) => acceptsOutput(candidate, file))
+  const orderedRelated = (tool.relatedSlugs || []).map(getToolBySlug).filter((item): item is ToolDefinition => Boolean(item))
+    .sort((a, b) => compatibleFiles(b).length - compatibleFiles(a).length)
+  addCompatible(orderedRelated)
+  if (next.length < limit) {
+    const fallbackCandidates = fallback.map(getToolBySlug).filter((item): item is ToolDefinition => Boolean(item))
+      .sort((a, b) => compatibleFiles(b).length - compatibleFiles(a).length)
+    addCompatible(fallbackCandidates)
+  }
+  return next
 }

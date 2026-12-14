@@ -1,5 +1,5 @@
 import { defineTool } from '../helpers'
-import type { ToolDefinition } from '../types'
+import type { ControlField, ToolDefinition } from '../types'
 
 type Unit = { id: string; label: string; factor: number }
 const groups: { id: string; label: string; units: Unit[]; temp?: boolean }[] = [
@@ -79,11 +79,13 @@ export const utilityTools: ToolDefinition[] = groups.flatMap((group) =>
 )
 
 
-const flagship = (id: string, title: string, operation: string, presetParams: Record<string, unknown>, sampleInput = '1'): ToolDefinition => defineTool({
-  id, slug: id, title, shortDesc: title + ' — instant two-way calculator.', category: id === 'data-storage-converter' ? 'data' : 'utilities',
-  engine: 'pure-ts', operation, inputMode: 'text', uiVariant: 'unit-converter', sampleInput, presetParams,
-  controlsSchema: [], acceptedMimes: ['text/plain'], relatedSlugs: [],
-  seo: { metaTitle: `${title} — Fileora`, metaDescription: `${title} with instant two-way conversion.`, howToSteps: ['Enter a value', 'Swap units if needed', 'Copy the result'], faqs: [{ q: 'Is it instant?', a: 'Yes, results update as you type.' }], specs: { calculator: 'two-way' } },
+const flagship = (id: string, title: string, operation: string, presetParams: Record<string, unknown>, sampleInput = '1', controlsSchema: ControlField[] = []): ToolDefinition => defineTool({
+  id, slug: id, title,
+  shortDesc: operation === 'unit' ? `${title} with editable units and live results.` : operation === 'age' ? 'Calculate your age and see how many days remain until your next birthday.' : operation === 'percent' ? 'Calculate a percentage of any value.' : operation === 'aspect' ? 'Calculate and compare width-to-height ratios.' : operation === 'timestamp' ? 'Convert a Unix timestamp into a UTC date and time.' : operation === 'bitrate' ? 'Convert megabits per second into megabytes per second.' : `${title} with a result based on your inputs.`,
+  category: id === 'data-storage-converter' ? 'data' : 'utilities',
+  engine: 'pure-ts', operation, inputMode: 'text', ...(operation === 'unit' ? { uiVariant: 'unit-converter' as const } : operation === 'age' ? { uiVariant: 'date-input' as const } : ['percent','aspect','timestamp','bitrate'].includes(operation) ? { uiVariant: 'number-input' as const } : {}), sampleInput, presetParams,
+  controlsSchema, acceptedMimes: ['text/plain'], relatedSlugs: [],
+  seo: { metaTitle: `${title} — Fileora`, metaDescription: operation === 'unit' ? `${title} with instant, editable unit conversions in your browser.` : `${title} calculates a result from your inputs in your browser.`, howToSteps: operation === 'unit' ? ['Enter a value', 'Choose the units', 'Copy the result'] : ['Enter your values', 'Review the calculated result', 'Copy the result'], faqs: [{ q: 'Is it instant?', a: 'Yes. Results update as you change the input.' }], specs: { processing: 'In your browser' } },
 })
 export const flagshipUtilityTools: ToolDefinition[] = [
   flagship('length-converter', 'Length & Distance Converter', 'unit', { group: 'length', from: 'm', to: 'cm', factor: 100 }),
@@ -93,10 +95,10 @@ export const flagshipUtilityTools: ToolDefinition[] = [
   flagship('speed-converter', 'Speed Converter', 'unit', { group: 'speed', from: 'mps', to: 'kph', factor: 3.6 }),
   flagship('time-converter', 'Time & Duration Converter', 'unit', { group: 'time', from: 'min', to: 's', factor: 60 }),
   flagship('area-converter', 'Area Converter', 'unit', { group: 'area', from: 'm2', to: 'ft2', factor: 1 / 0.092903 }),
-  flagship('percentage-calculator', 'Percentage & Discount Calculator', 'percent', {}, '20'),
+  flagship('percentage-calculator', 'Percentage Calculator', 'percent', {}, '20 80'),
   flagship('aspect-ratio-calculator', 'Aspect Ratio & Screen Resolution Calculator', 'aspect', {}, '16:9'),
   flagship('unix-timestamp-converter', 'Unix Timestamp & Timezone Converter', 'timestamp', {}, '1700000000'),
-  flagship('age-calculator', 'Age & Date Difference Calculator', 'age', {}, '2000-01-01'),
+  flagship('age-calculator', 'Age Calculator', 'age', {}, '2000-01-01'),
   flagship('bitrate-calculator', 'Bitrate & Bandwidth Calculator', 'bitrate', {}, '100'),
 ]
 utilityTools.push(...flagshipUtilityTools)

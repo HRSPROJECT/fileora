@@ -21,8 +21,11 @@ export default function ToolPage() {
 
   const appSchema = {
     '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: tool.title,
+    description: copy?.description || tool.seo.metaDescription,
     applicationCategory: 'UtilitiesApplication', operatingSystem: 'Any',
+    isAccessibleForFree: true,
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+    url: `https://fileora.tech/tools/${tool.slug}`,
   }
   const faqSchema = {
     '@context': 'https://schema.org', '@type': 'FAQPage',
@@ -36,8 +39,13 @@ export default function ToolPage() {
         <title>{tool.seo.metaTitle}</title>
         <meta name="description" content={copy?.description || tool.seo.metaDescription} />
         <link rel="canonical" href={`https://fileora.tech/tools/${tool.slug}`} />
+        {(tool.searchHidden || tool.legacyHref || tool.hideFromDrawer || tool.seoOnly) && <meta name="robots" content="noindex,follow" />}
         <meta property="og:title" content={tool.seo.metaTitle} />
         <meta property="og:description" content={copy?.description || tool.seo.metaDescription} />
+        <meta property="og:url" content={`https://fileora.tech/tools/${tool.slug}`} />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" content={tool.seo.metaTitle} />
+        <meta name="twitter:description" content={copy?.description || tool.seo.metaDescription} />
         <script type="application/ld+json">{JSON.stringify(appSchema)}</script>
         <script type="application/ld+json">{JSON.stringify(faqSchema)}</script>
       </Helmet>

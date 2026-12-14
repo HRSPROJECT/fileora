@@ -73,9 +73,17 @@ ctxWorker.onmessage = async (event: MessageEvent) => {
     if (operation === 'remove-background') {
       const outputs = []
       for (let i = 0; i < files.length; i++) {
-        post({ type: 'progress', stage: 'processing', progress: Math.round(10 + i * 80 / Math.max(1, files.length)), detail: 'Removing background...' })
-        const blob = await background(files[i], options)
+        let progress = 10
+        post({ type: 'stage', stage: 'downloading-model', progress, detail: 'Loading the background model and preparing your image. First use can take a minute…' })
+        const timer = setInterval(() => {
+          progress = Math.min(88, progress + 2)
+          post({ type: 'stage', stage: 'processing', progress, detail: 'Still working locally. Larger photos can take longer…' })
+        }, 1600)
+        let blob: Blob
+        try { blob = await background(files[i], options) }
+        finally { clearInterval(timer) }
         outputs.push({ blob, filename: files[i].name.replace(/\.[^.]+$/, '') + (options.outputFormat === 'webp' ? '.webp' : '.png') })
+        post({ type: 'progress', stage: 'processing', progress: Math.round(10 + (i + 1) * 80 / Math.max(1, files.length)), detail: 'Background removed.' })
       }
       post({ type: 'done', outputs }); return
     }
@@ -87,20 +95,28 @@ ctxWorker.onmessage = async (event: MessageEvent) => {
     }
     if (operation === 'image-to-searchable-pdf') {
       const { PDFDocument } = await import('pdf-lib'); const text = await recognize(files[0], String(options.language || 'eng'))
-      const bytes = new Uint8Array(await files[0].arrayBuffer()); const doc = await PDFDocument.create(); const img = files[0].type.includes('png') ? await doc.embedPng(bytes) : await doc.embedJpg(bytes); const page = doc.addPage([img.width, img.height]); page.drawImage(img, { x: 0, y: 0, width: img.width, height: img.height })
+      const doc = await PDFDocument.create()
+      let image
+      if (files[0].type === 'image/png') image = await doc.embedPng(new Uint8Array(await files[0].arrayBuffer()))
+      else if (files[0].type === 'image/jpeg' || files[0].type === 'image/jpg') image = await doc.embedJpg(new Uint8Array(await files[0].arrayBuffer()))
+      else {
+        const bitmap = await createImageBitmap(files[0]); const canvas = new OffscreenCanvas(bitmap.width, bitmap.height); const context = canvas.getContext('2d')!; context.drawImage(bitmap, 0, 0); bitmap.close?.()
+        image = await doc.embedPng(new Uint8Array(await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer()))
+      }
+      const page = doc.addPage([image.width, image.height]); page.drawImage(image, { x: 0, y: 0, width: image.width, height: image.height })
       const { StandardFonts } = await import('pdf-lib'); const font = await doc.embedFont(StandardFonts.Helvetica)
       const wrapped = text.split(/\s+/).join(' ').slice(0, 20000)
-      page.drawText(wrapped, { x: 0, y: img.height - 12, size: 12, font, opacity: 0 })
+      page.drawText(wrapped, { x: 0, y: image.height - 12, size: 12, font, opacity: 0 })
       post({ type: 'done', outputs: [{ blob: blobOf(await doc.save(), 'application/pdf'), filename: 'searchable.pdf' }] }); return
     }
     if (operation === 'audio-to-text' || operation === 'video-to-subtitles') {
       post({ type: 'stage', stage: 'downloading-model', progress: 5, detail: 'Downloading Whisper model...' })
       // @ts-expect-error - remote ESM, loaded lazily to keep WASM out of dist
       const { pipeline } = await import(/* @vite-ignore */ 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2/dist/transformers.min.js')
-      const transcriber: any = await pipeline('automatic-speech-recognition', 'Xenova/whisper-tiny.en', { dtype: 'q8' })
+      const transcriber: any = await pipeline('automatic-speech-recognition', 'Xenova/whisper-tiny', { dtype: 'q8' })
       post({ type: 'stage', stage: 'processing', progress: 40, detail: 'Transcribing audio...' })
       const audio = await audioFloat32(files[0])
-      const result: any = await transcriber(audio, { return_timestamps: true })
+      const result: any = await transcriber(audio, { return_timestamps: true, language: String(options.language || 'en'), task: 'transcribe' })
       const text = Array.isArray(result) ? result.map((item: any) => item.text).join(' ') : result.text || ''
       const outputs = [{ blob: blobOf(text, 'text/plain'), filename: 'transcript.txt' }]
       if (operation === 'video-to-subtitles') {
