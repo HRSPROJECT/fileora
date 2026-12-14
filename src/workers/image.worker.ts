@@ -38,8 +38,34 @@ ctxWorker.onmessage = async (event: MessageEvent) => {
       const zipped = zipSync(payload); ctxWorker.postMessage({ type: 'done', blob: new Blob([zipped as unknown as BlobPart], { type: 'application/zip' }), filename: 'favicons.zip', mimeType: 'application/zip' }); return
     }
     ctxWorker.postMessage({ type: 'progress', progress: 65, message: 'Encoding image...' })
-    const mimeType = mimeFor(options.format || (file.type.split('/')[1] || 'png'))
-    const blob = await canvas.convertToBlob({ type: mimeType, quality: Math.max(0.05, Math.min(1, Number(options.quality || 80) / 100)) })
+    const requested = String(options.format || (file.type.split('/')[1] || 'png')).toLowerCase()
+    if (requested === 'ico') {
+      const size = Math.min(256, canvas.width, canvas.height)
+      const c = new OffscreenCanvas(size, size); const ch = c.getContext('2d')!; ch.drawImage(canvas, 0, 0, size, size)
+      const png = new Uint8Array(await (await c.convertToBlob({ type: 'image/png' })).arrayBuffer())
+      const header = new Uint8Array(22); const view = new DataView(header.buffer)
+      view.setUint16(0, 0, true); view.setUint16(2, 1, true); view.setUint16(4, 1, true)
+      header[6] = size >= 256 ? 0 : size; header[7] = size >= 256 ? 0 : size
+      view.setUint16(10, 1, true); view.setUint16(12, 32, true); view.setUint32(14, png.length, true); view.setUint32(18, 22, true)
+      const ico = new Uint8Array(22 + png.length); ico.set(header, 0); ico.set(png, 22)
+      ctxWorker.postMessage({ type: 'done', blob: new Blob([ico as unknown as BlobPart], { type: 'image/x-icon' }), filename: file.name.replace(/\.[^.]+$/, '') + '.ico', mimeType: 'image/x-icon' }); return
+    }
+    if (requested === 'bmp') {
+      const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data
+      const rowSize = Math.ceil(canvas.width * 3 / 4) * 4; const pixelBytes = rowSize * canvas.height
+      const buffer = new ArrayBuffer(54 + pixelBytes); const view = new DataView(buffer); const bytes = new Uint8Array(buffer)
+      bytes[0] = 66; bytes[1] = 77; view.setUint32(2, buffer.byteLength, true); view.setUint32(10, 54, true)
+      view.setUint32(14, 40, true); view.setInt32(18, canvas.width, true); view.setInt32(22, canvas.height, true)
+      view.setUint16(26, 1, true); view.setUint16(28, 24, true); view.setUint32(34, pixelBytes, true)
+      for (let y = 0; y < canvas.height; y++) { const row = canvas.height - 1 - y; for (let x = 0; x < canvas.width; x++) { const i = (y * canvas.width + x) * 4; const o = 54 + row * rowSize + x * 3; bytes[o] = data[i + 2]; bytes[o + 1] = data[i + 1]; bytes[o + 2] = data[i] } }
+      ctxWorker.postMessage({ type: 'done', blob: new Blob([buffer], { type: 'image/bmp' }), filename: file.name.replace(/\.[^.]+$/, '') + '.bmp', mimeType: 'image/bmp' }); return
+    }
+    let mimeType = mimeFor(requested)
+    let blob = await canvas.convertToBlob({ type: mimeType, quality: Math.max(0.05, Math.min(1, Number(options.quality || 80) / 100)) })
+    if (mimeType === 'image/avif' && blob.type !== 'image/avif') {
+      mimeType = 'image/webp'
+      blob = await canvas.convertToBlob({ type: mimeType, quality: Math.max(0.05, Math.min(1, Number(options.quality || 80) / 100)) })
+    }
     const ext = mimeType.split('/')[1].replace('jpeg', 'jpg')
     ctxWorker.postMessage({ type: 'done', blob, filename: file.name.replace(/\.[^.]+$/, '') + `.${ext}`, mimeType })
   } catch (error) {

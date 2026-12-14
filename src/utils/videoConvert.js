@@ -41,7 +41,7 @@ const QUALITY_LEVEL = {
  * pipeline. When possible Mediabunny copies packets instead of re-encoding.
  */
 export const convertMedia = async (file, options = {}) => {
-  const { operation = 'convert', to = 'mp4', format, quality = 'original', height, width, rotate, flip, mute, start, end, onProgress } = options
+  const { operation = 'convert', to = 'mp4', format, quality = 'original', height, width, rotate, flip, mute, start, end, speed, onProgress } = options
   const input = new Input({ formats: ALL_FORMATS, source: new BlobSource(file) })
   try {
     if (operation === 'inspect-media') {
@@ -62,6 +62,18 @@ export const convertMedia = async (file, options = {}) => {
     const audioOptions = {}
     if (mute) audioOptions.discard = true
     if (quality !== 'original' && !mute) audioOptions.quality = new Quality(quality)
+    const speedValue = Number(speed || 1)
+    if (speedValue !== 1) {
+      const audioTrack = await input.getPrimaryAudioTrack()
+      if (audioTrack && operation !== 'audio-speed') throw new Error('Speed change with audio is not supported cleanly in this browser yet. Remove the audio or use 1x.')
+      let firstTimestamp = null
+      videoOptions.process = (sample) => {
+        if (firstTimestamp === null) firstTimestamp = sample.timestamp
+        sample.setTimestamp(Math.max(0, (sample.timestamp - firstTimestamp) / speedValue))
+        return sample
+      }
+      if (quality === 'original') videoOptions.quality = new Quality('high')
+    }
     const conversion = await Conversion.init({
       input, output, tracks: 'primary',
       ...(isAudio ? { video: { discard: true }, audio: audioOptions } : { video: videoOptions, audio: audioOptions }),
