@@ -1,9 +1,9 @@
 /// <reference lib="webworker" />
-import { convertVideo } from '../utils/videoConvert'
+import { convertMedia } from '../utils/videoConvert'
 
 type Request = {
   file: File
-  options: { to?: string; quality?: string }
+  options: { operation?: string; to?: string; quality?: string; [key: string]: unknown }
 }
 
 const scope = self as unknown as DedicatedWorkerGlobalScope
@@ -11,7 +11,7 @@ const scope = self as unknown as DedicatedWorkerGlobalScope
 scope.onmessage = async (event: MessageEvent<Request>) => {
   const { file, options } = event.data
   try {
-    const result = await (convertVideo as (f: File, options: Record<string, unknown>) => Promise<{ blob: Blob; ext: string; mime: string }>)(file, {
+    const result = await (convertMedia as (f: File, options: Record<string, unknown>) => Promise<{ blob: Blob; ext: string; mime: string }>)(file, {
       ...options,
       onProgress: (progress: { progress?: number; message?: string }) => scope.postMessage({ type: 'progress', ...progress }),
     })

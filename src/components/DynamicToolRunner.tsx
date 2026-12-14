@@ -105,6 +105,8 @@ export default function DynamicToolRunner({ tool, initialFiles = [] }: RunnerPro
         for (let index = 0; index < files.length; index += 1) {
           const file = files[index]
           const result = await runMediaInWorker(file, {
+            operation: tool.operation,
+            ...values,
             to: String(values.to || tool.presetParams?.to || 'mp4'),
             quality: String(values.quality || 'original'),
           }, ({ progress: p }) => setProgress(Math.round(((index + (p || 0) / 100) / files.length) * 100)))

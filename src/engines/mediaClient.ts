@@ -1,4 +1,4 @@
-type MediaOptions = { to?: string; quality?: string }
+type MediaOptions = { to?: string; quality?: string; operation?: string; [key: string]: unknown }
 
 export type MediaResult = { blob: Blob; ext: string; mime: string }
 
