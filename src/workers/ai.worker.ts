@@ -32,22 +32,30 @@ async function audioFloat32(file: Blob): Promise<Float32Array> {
   const track = await input.getPrimaryAudioTrack()
   if (!track) throw new Error('No audio track found.')
   const sink = new AudioSampleSink(track)
-  const chunks: Float32Array[] = []; let total = 0
+  const chunks: Float32Array[] = []
+  let total = 0
   for await (const sample of sink.samples()) {
-    const buffer = sample.toAudioBuffer()
-    const channels = buffer.numberOfChannels
-    const mono = new Float32Array(buffer.length)
-    for (let ch = 0; ch < channels; ch++) { const data = buffer.getChannelData(ch); for (let i = 0; i < data.length; i++) mono[i] += data[i] / channels }
-    chunks.push(mono); total += mono.length; sample.close()
+    const channels = sample.numberOfChannels
+    const frames = sample.numberOfFrames
+    const mono = new Float32Array(frames)
+    for (let ch = 0; ch < channels; ch++) {
+      const plane = new Float32Array(frames)
+      sample.copyTo(plane, { format: 'f32-planar', planeIndex: ch })
+      for (let i = 0; i < frames; i++) mono[i] += plane[i] / Math.max(1, channels)
+    }
+    const sourceRate = sample.sampleRate || 48000
+    if (sourceRate === 16000) { chunks.push(mono); total += mono.length }
+    else {
+      const out = new Float32Array(Math.max(0, Math.floor(mono.length * 16000 / sourceRate)))
+      for (let i = 0; i < out.length; i++) { const pos = i * sourceRate / 16000; const a = mono[Math.floor(pos)] || 0; const b = mono[Math.min(mono.length - 1, Math.floor(pos) + 1)] || 0; out[i] = a + (b - a) * (pos % 1) }
+      chunks.push(out); total += out.length
+    }
+    sample.close()
   }
   input.dispose?.()
   const merged = new Float32Array(total); let offset = 0
   for (const chunk of chunks) { merged.set(chunk, offset); offset += chunk.length }
-  // Linear resample to 16 kHz mono for Whisper.
-  const sourceRate = 48000
-  const out = new Float32Array(Math.floor(merged.length * 16000 / sourceRate))
-  for (let i = 0; i < out.length; i++) { const pos = i * sourceRate / 16000; const a = merged[Math.floor(pos)] || 0; const b = merged[Math.min(merged.length - 1, Math.floor(pos) + 1)] || 0; out[i] = a + (b - a) * (pos % 1) }
-  return out
+  return merged
 }
 
 ctxWorker.onmessage = async (event: MessageEvent) => {
