@@ -67,3 +67,6 @@ export const workerTool = (
   relatedSlugs,
   presetParams,
 })
+
+// Shared with scripts/generate-seo.mjs so static pages and React show identical copy.
+export { getPersonalizedSeo } from './personalized-copy'

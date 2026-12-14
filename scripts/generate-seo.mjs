@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { getPersonalizedSeo } from '../src/registry/personalized-copy.js'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const dist = join(root, 'dist')
@@ -13,10 +14,11 @@ const byCat = new Map()
 for (const t of seoTools) { if (!byCat.has(t.category)) byCat.set(t.category, []); byCat.get(t.category).push(t) }
 
 function inject(template, tool) {
+  const copy = getPersonalizedSeo(tool)
   const url = `https://fileora.tech/tools/${tool.slug}`
   const jsonLd = [
     { '@context':'https://schema.org', '@type':'SoftwareApplication', name: tool.title, applicationCategory:'UtilitiesApplication', operatingSystem:'Any', offers:{'@type':'Offer',price:'0',priceCurrency:'USD'}, url },
-    { '@context':'https://schema.org', '@type':'FAQPage', mainEntity: tool.seo.faqs.map(f => ({ '@type':'Question', name:f.q, acceptedAnswer:{'@type':'Answer',text:f.a} })) },
+    { '@context':'https://schema.org', '@type':'FAQPage', mainEntity: copy.faqs.map(f => ({ '@type':'Question', name:f.q, acceptedAnswer:{'@type':'Answer',text:f.a} })) },
   ]
   let html = template
   html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${esc(tool.seo.metaTitle)}</title>`)
@@ -26,10 +28,11 @@ function inject(template, tool) {
   html = html.replace(/<meta property="og:description"[^>]*>/i, `<meta property="og:description" content="${esc(tool.seo.metaDescription)}" />`)
   html = html.replace(/<meta property="og:url"[^>]*>/i, `<meta property="og:url" content="${url}" />`)
   const ld = jsonLd.map(j => `<script type="application/ld+json">${JSON.stringify(j).replace(/</g,'\\u003c')}</script>`).join('')
-  const steps = tool.seo.howToSteps.map(s => `<li>${esc(s)}</li>`).join('')
-  const faqs = tool.seo.faqs.map(f => `<h3>${esc(f.q)}</h3><p>${esc(f.a)}</p>`).join('')
+  const steps = copy.steps.map(s => `<li>${esc(s)}</li>`).join('')
+  const faqs = copy.faqs.map(f => `<h3>${esc(f.q)}</h3><p>${esc(f.a)}</p>`).join('')
   const links = tool.relatedSlugs.filter(s => seoTools.some(t => t.slug === s)).map(s => `<a href="/tools/${s}">${s}</a>`).join(' ')
-  const body = `<div class="seo-static"><h1>${esc(tool.title)}</h1><p>${esc(tool.shortDesc)}</p><ol>${steps}</ol><p>Formats: ${esc(tool.acceptedMimes.join(', '))}</p>${faqs}<p>Related: ${links}</p></div>`
+  const specs = Object.entries(copy.specs).map(([k,v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')
+  const body = `<div class="seo-static"><h1>${esc(tool.title)}</h1><p>${esc(tool.shortDesc)}</p><h2>How it works</h2><ol>${steps}</ol><h2>Specifications</h2><dl>${specs}</dl><p>Formats: ${esc(tool.acceptedMimes.join(', '))}</p><h2>FAQ</h2>${faqs}<p>Related: ${links}</p></div>`
   html = html.replace('</head>', `${ld}</head>`)
   html = html.replace(/<div id="root">/, `<div id="root">${body}`)
   return html

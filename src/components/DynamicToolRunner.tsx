@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowLeftRight, Download, FileArchive, Loader, Play, RefreshCw, Shield } from 'lucide-react'
+import JSZip from 'jszip'
+import { ArrowLeftRight, Download, FileArchive, Loader, Play, RefreshCw, Share2, Shield } from 'lucide-react'
 import type { ControlField, ToolDefinition } from '../registry/types'
 import { relatedTools } from '../registry/tools-registry'
 import { pipelineStore } from '../store/pipeline-store'
@@ -13,6 +14,7 @@ import { runArchiveInWorker } from '../engines/archiveClient'
 import { runAiInWorker } from '../engines/aiClient'
 import DropZone from './shared/DropZone'
 import PdfPreviewCanvas from './shared/PdfPreviewCanvas'
+import { useShare } from '../context/ShareContext'
 
 type RunnerProps = { tool: ToolDefinition; initialFiles?: File[] }
 type Output = { name: string; blob: Blob }
@@ -98,6 +100,7 @@ function OutputPreview({ output }: { output: Output }) {
 
 export default function DynamicToolRunner({ tool, initialFiles = [] }: RunnerProps) {
   const navigate = useNavigate()
+  const { setFileToShare } = useShare() as { setFileToShare: (file: File) => void }
   const variant = tool.uiVariant || (tool.operation === 'unit' ? 'unit-converter' : ['color','contrast','css-gradient','box-shadow','radius'].includes(tool.operation) ? 'color-studio' : ['password','pin','uuid','ulid','nanoid','qr-svg','lorem','hash'].includes(tool.operation) ? 'live-generator' : tool.engine === 'pure-ts' ? 'split-code' : 'workspace')
   const [files, setFiles] = useState<File[]>(initialFiles)
   const [values, setValues] = useState<Record<string, unknown>>(() => initialValues(tool))
@@ -125,6 +128,32 @@ export default function DynamicToolRunner({ tool, initialFiles = [] }: RunnerPro
   }, [])
 
   const reset = () => { setFiles([]); setOutputs([]); setError(''); setProgress(0); setTextOutput('') }
+
+
+  const shareResult = async () => {
+    const resultFiles = outputs.map(({ name, blob }) => new File([blob], name, { type: blob.type || 'application/octet-stream' }))
+    if (!resultFiles.length && textOutput) {
+      const ext = tool.operation === 'format-convert' ? String(tool.presetParams?.to || 'txt') : 'txt'
+      resultFiles.push(new File([textOutput], `${tool.slug}.${ext}`, { type: 'text/plain' }))
+    }
+    if (!resultFiles.length) return
+
+    let fileToShare = resultFiles[0]
+    if (resultFiles.length > 1) {
+      const zip = new JSZip()
+      const usedNames = new Set<string>()
+      resultFiles.forEach((file, index) => {
+        let name = file.name || `file-${index + 1}`
+        if (usedNames.has(name)) name = `${index + 1}-${name}`
+        usedNames.add(name)
+        zip.file(name, file)
+      })
+      const blob = await zip.generateAsync({ type: 'blob' })
+      fileToShare = new File([blob], 'fileora-files.zip', { type: 'application/zip' })
+    }
+    setFileToShare(fileToShare)
+    navigate('/share')
+  }
 
   const executePure = useCallback(async () => {
     if (tool.engine !== 'pure-ts') return
@@ -288,6 +317,7 @@ export default function DynamicToolRunner({ tool, initialFiles = [] }: RunnerPro
           <div className="registry-actions">
             <button type="button" className="btn btn-secondary" onClick={() => navigator.clipboard?.writeText(textOutput)}>Copy Output</button>
             <a className="btn btn-secondary" href={URL.createObjectURL(new Blob([textOutput], { type: 'text/plain' }))} download={`${tool.slug}.txt`}><Download size={15} /> Download</a>
+            <button type="button" className="btn btn-secondary" onClick={() => void shareResult()}><Share2 size={15} /> Share via P2P</button>
           </div>
         </div>
       )}
@@ -309,6 +339,7 @@ export default function DynamicToolRunner({ tool, initialFiles = [] }: RunnerPro
               <FileArchive size={16} /> Download All (.zip)
             </button>
           )}
+          <button type="button" className="btn btn-secondary" onClick={() => void shareResult()}><Share2 size={15} /> Share via P2P</button>
           {related.length > 0 && (
             <div className="registry-related">
               <strong>Continue With…</strong>

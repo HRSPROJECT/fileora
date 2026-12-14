@@ -4,10 +4,12 @@ import { Helmet } from 'react-helmet-async'
 import Navbar from '../components/shared/Navbar'
 import DynamicToolRunner from '../components/DynamicToolRunner'
 import { getToolBySlug } from '../registry/tools-registry'
+import { getPersonalizedSeo } from '../registry/helpers'
 
 export default function ToolPage() {
   const { slug = '' } = useParams()
   const tool = useMemo(() => getToolBySlug(slug), [slug])
+  const copy = useMemo(() => (tool ? getPersonalizedSeo(tool) : null), [tool])
 
   if (tool?.legacyHref) return <Navigate to={tool.legacyHref} replace />
 
@@ -24,7 +26,7 @@ export default function ToolPage() {
   }
   const faqSchema = {
     '@context': 'https://schema.org', '@type': 'FAQPage',
-    mainEntity: tool.seo.faqs.map((faq) => ({ '@type': 'Question', name: faq.q, acceptedAnswer: { '@type': 'Answer', text: faq.a } })),
+    mainEntity: (copy?.faqs || tool.seo.faqs).map((faq: { q: string; a: string }) => ({ '@type': 'Question', name: faq.q, acceptedAnswer: { '@type': 'Answer', text: faq.a } })),
   }
 
   return (
@@ -44,11 +46,11 @@ export default function ToolPage() {
         <section className="container" style={{ maxWidth: '900px', margin: '0 auto 3rem' }}><DynamicToolRunner tool={tool} /></section>
         <section className="container tool-description-section">
           <h2>How it works</h2>
-          <ol>{tool.seo.howToSteps.map((step) => <li key={step}>{step}</li>)}</ol>
+          <ol>{(copy?.steps || tool.seo.howToSteps).map((step: string) => <li key={step}>{step}</li>)}</ol>
           <h2>Specifications</h2>
-          <dl>{Object.entries(tool.seo.specs).map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
+          <dl>{Object.entries(copy?.specs || tool.seo.specs).map(([key, value]: [string, string]) => <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
         </section>
-        <section className="container"><h2>FAQ</h2>{tool.seo.faqs.map((faq) => <details key={faq.q}><summary>{faq.q}</summary><p>{faq.a}</p></details>)}</section>
+        <section className="container"><h2>FAQ</h2>{(copy?.faqs || tool.seo.faqs).map((faq: { q: string; a: string }) => <details key={faq.q}><summary>{faq.q}</summary><p>{faq.a}</p></details>)}</section>
       </main>
     </div>
   )

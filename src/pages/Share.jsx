@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
+import JSZip from 'jszip'
 import { Helmet } from 'react-helmet-async'
 import { 
   Wifi, Copy, Check, Upload, 
@@ -52,6 +53,33 @@ const getInitialShareParams = () => {
     peer: peer ? normalizePeerId(peer) : '',
   };
 };
+
+async function filesToShareFile(files) {
+  const list = Array.from(files || []).filter(Boolean)
+  if (list.length === 1) return list[0]
+  if (!list.length) return null
+
+  const zip = new JSZip()
+  const usedNames = new Set()
+  list.forEach((file, index) => {
+    const originalName = file.name || `file-${index + 1}`
+    let name = originalName
+    if (usedNames.has(name)) {
+      const dot = originalName.lastIndexOf('.')
+      const stem = dot > 0 ? originalName.slice(0, dot) : originalName
+      const ext = dot > 0 ? originalName.slice(dot) : ''
+      let suffix = 2
+      do {
+        name = `${stem}-${suffix}${ext}`
+        suffix += 1
+      } while (usedNames.has(name))
+    }
+    usedNames.add(name)
+    zip.file(name, file)
+  })
+  const blob = await zip.generateAsync({ type: 'blob' })
+  return new File([blob], 'fileora-files.zip', { type: 'application/zip' })
+}
 
 export default function Share() {
   const { tab: initialTab, peer: initialPeer } = getInitialShareParams();
@@ -198,20 +226,30 @@ export default function Share() {
   const handleDrop = (e) => {
     e.preventDefault();
     setIsDragging(false);
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      const file = e.dataTransfer.files[0];
-      setSelectedFile(file);
-      cleanupConnections();
-      updateConnectionState('idle');
-    }
+    const files = e.dataTransfer.files
+    if (!files?.length) return
+    void filesToShareFile(files).then((file) => {
+      if (!file) return
+      setSelectedFile(file)
+      cleanupConnections()
+      updateConnectionState('idle')
+      setErrorMessage('')
+      setStatus(files.length > 1 ? 'Files packaged into a ZIP. Ready to generate a share channel.' : 'File selected. Ready to generate a share channel.')
+    }).catch((error) => setErrorMessage(error?.message || 'Could not prepare these files for sharing.'))
   };
 
   const handleFileSelect = (e) => {
-    if (e.target.files && e.target.files[0]) {
-      setSelectedFile(e.target.files[0]);
-      cleanupConnections();
-      updateConnectionState('idle');
-    }
+    const files = e.target.files
+    if (!files?.length) return
+    void filesToShareFile(files).then((file) => {
+      if (!file) return
+      setSelectedFile(file)
+      cleanupConnections()
+      updateConnectionState('idle')
+      setErrorMessage('')
+      setStatus(files.length > 1 ? 'Files packaged into a ZIP. Ready to generate a share channel.' : 'File selected. Ready to generate a share channel.')
+    }).catch((error) => setErrorMessage(error?.message || 'Could not prepare these files for sharing.'))
+      .finally(() => { e.target.value = '' })
   };
 
   const handleCopyLink = () => {
@@ -815,6 +853,7 @@ export default function Share() {
                     >
                       <input
                         type="file"
+                        multiple
                         ref={fileInputRef}
                         onChange={handleFileSelect}
                         className="share-file-input"
@@ -822,9 +861,9 @@ export default function Share() {
                       />
                       <span className="share-drop-icon"><Upload size={26} aria-hidden="true" /></span>
                       <strong>Drop any file here</strong>
-                      <span>Documents, photos, video, audio, archives — every file type.</span>
+                      <span>Documents, photos, video, audio, archives — every file type. Multiple files are packaged into one ZIP.</span>
                       <span className="share-drop-action">
-                        Choose a file <em>or drag &amp; drop</em>
+                        Choose file(s) <em>or drag &amp; drop</em>
                       </span>
                     </div>
                   ) : (

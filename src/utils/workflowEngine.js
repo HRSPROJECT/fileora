@@ -306,9 +306,9 @@ export const CONTINUE_GRAPH = {
 }
 
 const mimeMatches = (fileMime, patterns) => {
-  if (!fileMime) return false
   return patterns.some((p) => {
     if (p === '*') return true
+    if (!fileMime) return false
     if (p.endsWith('/')) return fileMime.startsWith(p)
     return fileMime === p
   })
