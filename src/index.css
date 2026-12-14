@@ -7366,3 +7366,8 @@ html.dark .theme-icon-sun { display: none; }
 .registry-qr-preview { display: flex; justify-content: center; padding: 12px; background: #fff; border-radius: 8px; }
 .registry-qr-preview svg { max-width: 260px; height: auto; }
 @media (max-width: 760px) { .registry-split, .registry-unit-card { grid-template-columns: 1fr; } }
+.workflow-canvas { display: flex; flex-direction: column; gap: 10px; }
+.workflow-node { padding: 14px; border: 1px solid var(--border-color); border-radius: 10px; background: var(--bg-secondary); display: flex; flex-direction: column; gap: 4px; }
+.workflow-arrow { text-align: center; color: var(--text-secondary); font-weight: 800; }
+.workflow-step { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.workflow-step-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
