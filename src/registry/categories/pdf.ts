@@ -25,3 +25,36 @@ export const pdfTools = [
   legacyAdapter('protect-pdf', 'Protect PDF', 'pdf', '/protect-pdf', pdfMimes, ['unlock-pdf', 'sign-pdf']),
   legacyAdapter('unlock-pdf', 'Unlock PDF', 'pdf', '/unlock-pdf', pdfMimes, ['protect-pdf', 'compress-pdf']),
 ]
+
+
+const conversionSpecs = [
+  ['pdf-to-png','PDF to PNG','pdf-to-image',{format:'png'}], ['pdf-to-webp','PDF to WebP','pdf-to-image',{format:'webp'}],
+  ['webp-to-pdf','WebP to PDF','images-to-pdf',{format:'webp'}], ['bmp-to-pdf','BMP to PDF','images-to-pdf',{format:'bmp'}],
+  ['tiff-to-pdf','TIFF to PDF','images-to-pdf',{format:'tiff'}], ['text-to-pdf','Text to PDF','text-to-pdf',{}],
+  ['markdown-to-pdf','Markdown to PDF','text-to-pdf',{markdown:true}], ['extract-text-pdf','Extract Text from PDF','extract-text',{}],
+  ['extract-images-pdf','Extract PDF Images','extract-images',{}], ['pdf-to-image-zip','PDF Pages to Images ZIP','pdf-to-image',{zip:true}],
+  ['pdf-to-png-1','PDF to PNG 150 DPI','pdf-to-image',{format:'png',dpi:150}], ['pdf-to-png-2','PDF to PNG 300 DPI','pdf-to-image',{format:'png',dpi:300}],
+  ['pdf-to-webp-1','PDF to WebP 150 DPI','pdf-to-image',{format:'webp',dpi:150}], ['pdf-to-webp-2','PDF to WebP 300 DPI','pdf-to-image',{format:'webp',dpi:300}],
+  ['pdf-to-jpg-zip','PDF to JPG ZIP','pdf-to-image',{format:'jpg',zip:true}],
+] as const
+const utilitySpecs = [
+  ['delete-pages','Delete PDF Pages','delete-pages',{}], ['extract-pages','Extract PDF Pages','extract-pages',{}],
+  ['reverse-pages','Reverse PDF Pages','reverse-pages',{}], ['duplicate-pages','Duplicate PDF Pages','duplicate-pages',{}],
+  ['flatten-pdf','Flatten PDF','flatten-pdf',{}], ['strip-pdf-metadata','Remove PDF Metadata','strip-metadata',{}],
+  ['inspect-pdf','PDF Metadata Inspector','inspect-metadata',{}], ['split-every-n','Split PDF Every N Pages','split-every-n',{every:1}],
+  ['compress-100kb','Compress PDF to 100KB','compress',{target:'100kb'}], ['compress-200kb','Compress PDF to 200KB','compress',{target:'200kb'}],
+  ['compress-500kb','Compress PDF to 500KB','compress',{target:'500kb'}], ['compress-1mb','Compress PDF to 1MB','compress',{target:'1mb'}],
+  ['delete-pages-2','Remove PDF Pages','delete-pages',{}], ['extract-pages-2','Extract Specific Pages','extract-pages',{}],
+  ['reverse-pages-2','Reverse Page Order','reverse-pages',{}], ['duplicate-pages-2','Duplicate PDF Pages Pro','duplicate-pages',{}],
+  ['flatten-pdf-2','Flatten PDF Pro','flatten-pdf',{}], ['strip-metadata-2','Strip PDF Metadata','strip-metadata',{}],
+  ['inspect-pdf-2','PDF Page Count Inspector','inspect-metadata',{}], ['split-every-1','Split Every 1 Page','split-every-n',{every:1}],
+  ['split-every-2','Split Every 2 Pages','split-every-n',{every:2}], ['split-every-5','Split Every 5 Pages','split-every-n',{every:5}],
+  ['split-every-10','Split Every 10 Pages','split-every-n',{every:10}], ['compress-100kb-2','PDF to 100KB','compress',{target:'100kb'}],
+  ['compress-200kb-2','PDF to 200KB','compress',{target:'200kb'}], ['compress-500kb-2','PDF to 500KB','compress',{target:'500kb'}],
+  ['compress-1mb-2','PDF to 1MB','compress',{target:'1mb'}], ['pdf-inspector','PDF Inspector','inspect-metadata',{}],
+  ['pdf-cleaner','PDF Metadata Cleaner','strip-metadata',{}], ['pdf-page-extractor','PDF Page Extractor','extract-pages',{}],
+] as const
+pdfTools.push(
+  ...conversionSpecs.map(([id,title,operation,presetParams]) => workerTool(id,title,'pdf','pdf-worker',operation,['application/pdf','image/'], [], ['compress-pdf','merge-pdf'], presetParams)),
+  ...utilitySpecs.map(([id,title,operation,presetParams]) => workerTool(id,title,'pdf','pdf-worker',operation,['application/pdf'], [], ['compress-pdf','split-pdf'], presetParams)),
+)

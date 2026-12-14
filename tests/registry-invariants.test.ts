@@ -7,7 +7,7 @@ const engines = new Set(['media-worker', 'image-worker', 'pdf-worker', 'archive-
 
 describe('registry invariants', () => {
   it('has the complete original catalog', () => {
-    expect(toolsRegistry.length).toBeGreaterThanOrEqual(360)
+    expect(toolsRegistry.length).toBeGreaterThanOrEqual(800)
   })
 
   it('has unique ids and slugs', () => {

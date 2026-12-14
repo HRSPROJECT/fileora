@@ -10,8 +10,9 @@ import { dataTools } from './categories/data'
 import { textTools } from './categories/text'
 import { securityTools } from './categories/security'
 import { designTools } from './categories/design'
+import { audioTools } from './categories/audio'
 
-export const toolsRegistry: ToolDefinition[] = [...pdfTools, ...imageTools, ...videoTools, ...legacyTools, ...extraTools, ...utilityTools, ...devTools, ...dataTools, ...textTools, ...securityTools, ...designTools]
+export const toolsRegistry: ToolDefinition[] = [...pdfTools, ...imageTools, ...videoTools, ...legacyTools, ...extraTools, ...utilityTools, ...devTools, ...dataTools, ...textTools, ...securityTools, ...designTools, ...audioTools]
 
 const bySlug = new Map(toolsRegistry.map((tool) => [tool.slug, tool]))
 const byId = new Map(toolsRegistry.map((tool) => [tool.id, tool]))

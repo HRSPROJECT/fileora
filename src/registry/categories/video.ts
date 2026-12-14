@@ -22,3 +22,18 @@ export const videoTools: ToolDefinition[] = [
   legacyAdapter('mp4-to-mp3', 'MP4 to MP3', 'video', '/mp4-to-mp3', ['video/'], ['compress-video', 'trim-video']),
   legacyAdapter('mov-to-mp3', 'MOV to MP3', 'video', '/mov-to-mp3', ['video/'], ['compress-video', 'trim-video']),
 ]
+
+
+const videoPresets = [
+  ['mute-video','Mute Video','mute-video',{}], ['resize-1080p','Resize Video to 1080p','resize-video',{height:1080}],
+  ['resize-720p','Resize Video to 720p','resize-video',{height:720}], ['resize-480p','Resize Video to 480p','resize-video',{height:480}],
+  ['resize-360p','Resize Video to 360p','resize-video',{height:360}], ['discord-10mb','Discord 10MB Video Compressor','compress-video',{maxMB:10}],
+  ['whatsapp-video','WhatsApp Video Optimizer','compress-video',{maxMB:16}], ['email-25mb','Email 25MB Video Compressor','compress-video',{maxMB:25}],
+  ['rotate-video-90','Rotate Video 90°','rotate-video',{rotate:90}], ['rotate-video-180','Rotate Video 180°','rotate-video',{rotate:180}],
+  ['flip-video','Flip Video','rotate-video',{flipH:true}], ['speed-0-5x','Video Speed 0.5x','speed-video',{speed:0.5}],
+  ['speed-1-25x','Video Speed 1.25x','speed-video',{speed:1.25}], ['speed-1-5x','Video Speed 1.5x','speed-video',{speed:1.5}],
+  ['speed-2x','Video Speed 2x','speed-video',{speed:2}], ['video-inspector','Video Metadata Inspector','inspect-media',{}],
+  ['mute-video-2','Remove Video Audio','mute-video',{}], ['resize-video-720','Video 720p Resizer','resize-video',{height:720}],
+  ['rotate-video-90-2','Video Rotator 90°','rotate-video',{rotate:90}], ['speed-video-2x','Double Video Speed','speed-video',{speed:2}],
+] as const
+videoTools.push(...videoPresets.map(([id,title,operation,presetParams]) => workerTool(id,title,'video','media-worker',operation,['video/'], [], ['compress-video','video-converter'], presetParams)))
