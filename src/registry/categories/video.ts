@@ -33,7 +33,7 @@ const videoPresets = [
   ['flip-video','Flip Video','rotate-video',{flipH:true}], ['speed-0-5x','Video Speed 0.5x','speed-video',{speed:0.5}],
   ['speed-1-25x','Video Speed 1.25x','speed-video',{speed:1.25}], ['speed-1-5x','Video Speed 1.5x','speed-video',{speed:1.5}],
   ['speed-2x','Video Speed 2x','speed-video',{speed:2}], ['video-inspector','Video Metadata Inspector','inspect-media',{}],
-  ['mute-video-2','Remove Video Audio','mute-video',{}], ['resize-video-720','Video 720p Resizer','resize-video',{height:720}],
+  ['mute-video-2','Remove Video Audio','mute-video',{}], ['video-resizer','Video Resizer','resize-video',{height:720}],
   ['rotate-video-90-2','Video Rotator 90°','rotate-video',{rotate:90}], ['speed-video-2x','Double Video Speed','speed-video',{speed:2}],
 ] as const
 videoTools.push(...videoPresets.map(([id,title,operation,presetParams]) => workerTool(id,title,'video','media-worker',operation,['video/'], [], ['compress-video','video-converter'], presetParams)))

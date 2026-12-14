@@ -51,7 +51,7 @@ export default function Navbar() {
     return () => { cancelled = true }
   }, [showDropdown, registryTools.length])
 
-  const megaTools = useMemo(() => [...catalogTools, ...registryTools.map((tool) => ({ href: tool.legacyHref || `/tools/${tool.slug}`, category: tool.category, title: tool.title }))].filter((tool, index, list) => list.findIndex((item) => item.href === tool.href) === index), [registryTools])
+  const megaTools = useMemo(() => [...catalogTools, ...registryTools.filter((tool) => !tool.hideFromDrawer && !tool.seoOnly).map((tool) => ({ href: tool.legacyHref || `/tools/${tool.slug}`, category: tool.category, title: tool.title }))].filter((tool, index, list) => list.findIndex((item) => item.href === tool.href) === index), [registryTools])
   const megaCounts = useMemo(() => Object.fromEntries(TOOL_CATEGORIES.map((c) => [c.id, megaTools.filter((t) => t.category === c.id).length])), [megaTools])
   const megaCategoryTools = megaTools.filter((t) => t.category === megaCategory).slice(0, 18)
 

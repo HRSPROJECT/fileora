@@ -31,13 +31,13 @@ export default function ToolDeck() {
 
   useEffect(() => {
     let cancelled = false
-    import('../../../registry/search-index.json').then(({ default: index }) => { if (!cancelled) setRegistryTools(index.map((tool) => ({ href: tool.legacyHref || `/tools/${tool.slug}`, category: tool.category, title: tool.title, description: tool.shortDesc, hideFromDrawer: tool.hideFromDrawer, formats: tool.acceptedMimes.join(' · ') }))) }).catch(() => {})
+    import('../../../registry/search-index.json').then(({ default: index }) => { if (!cancelled) setRegistryTools(index.map((tool) => ({ href: tool.legacyHref || `/tools/${tool.slug}`, category: tool.category, title: tool.title, description: tool.shortDesc, hideFromDrawer: tool.hideFromDrawer, seoOnly: tool.seoOnly, formats: tool.acceptedMimes.join(' · ') }))) }).catch(() => {})
     return () => { cancelled = true }
   }, [])
 
   const allTools = useMemo(() => [...tools, ...registryTools].filter((tool, index, list) => list.findIndex((item) => item.href === tool.href) === index), [registryTools])
   const byHref = useMemo(() => new Map(allTools.map((tool) => [tool.href, tool])), [allTools])
-  const countFor = (id) => (id === 'popular' ? FEATURED.length : allTools.filter((tool) => tool.category === id).length)
+  const countFor = (id) => (id === 'popular' ? FEATURED.length : allTools.filter((tool) => tool.category === id && !tool.hideFromDrawer && !tool.seoOnly).length)
 
   const allRows = useMemo(() => {
     const rows = active === 'popular' ? FEATURED.map((href) => byHref.get(href)).filter(Boolean) : allTools.filter((tool) => tool.category === active)
@@ -110,7 +110,7 @@ export default function ToolDeck() {
                   {iconFor(tool)}
                 </span>
                 <span className="fx-tool-name">{tool.title}</span>
-                <span className="fx-tool-meta">{tool.category === 'utilities' ? 'LIVE CALC' : String(tool.formats || '').includes('text/plain') ? 'INSTANT' : tool.formats || tool.description}</span>
+                <span className="fx-tool-meta">{tool.category === 'utilities' ? 'LIVE CALC' : String(tool.formats || '').includes('application/pdf') ? 'PDF' : String(tool.formats || '').includes('video/') ? 'MP4 · MOV · WebM' : String(tool.formats || '').includes('image/') ? 'JPG · PNG · WebP' : String(tool.formats || '').includes('text/plain') ? 'INSTANT' : tool.formats || tool.description}</span>
                 <ArrowUpRight size={16} aria-hidden="true" className="fx-tool-arrow" />
               </button>
             ))}

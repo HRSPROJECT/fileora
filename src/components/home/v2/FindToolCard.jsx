@@ -5,6 +5,15 @@ import { tools } from '../../../data/tools'
 import { recordToolUse } from '../../../utils/recentTools'
 import { videoIntentHref } from '../../../utils/videoFormats'
 
+const cleanFormats = (tool) => {
+  const mimes = Array.isArray(tool.acceptedMimes) ? tool.acceptedMimes : []
+  if (mimes.includes('application/pdf')) return 'PDF'
+  if (mimes.some((m) => m.startsWith('video/'))) return 'MP4 · MOV · WebM'
+  if (mimes.some((m) => m.startsWith('image/'))) return 'JPG · PNG · WebP'
+  if (mimes.some((m) => m.includes('zip'))) return 'ZIP'
+  if (mimes.includes('text/plain')) return 'INSTANT'
+  return tool.shortDesc || ''
+}
 const iconForCategory = (category) => category === 'image' ? <ImageIcon size={18} /> : category === 'video' || category === 'audio' ? <Video size={18} /> : category === 'pdf' ? <FileText size={18} /> : category === 'archive' ? <Archive size={18} /> : <Wrench size={18} />
 const compact = (tool) => ({
   icon: iconForCategory(tool.category),
@@ -12,7 +21,7 @@ const compact = (tool) => ({
   category: tool.category,
   title: tool.title,
   description: tool.shortDesc,
-  formats: Array.isArray(tool.acceptedMimes) ? tool.acceptedMimes.join(' ') : '',
+  formats: cleanFormats(tool), seoOnly: Boolean(tool.seoOnly), hideFromDrawer: Boolean(tool.hideFromDrawer),
 })
 
 const QUICK = ['/compress', '/tools/remove-background', '/convert', '/merge-pdf', '/split-pdf', '/tools/pdf-to-png', '/video-converter?from=mov&to=mp4', '/compress-video', '/tools/ocr-image-to-text', '/tools/audio-to-text', '/tools/csv-to-json', '/tools/json-formatter', '/tools/password-16', '/tools/create-zip', '/tools/count-words', '/tools/qr-code-generator']
@@ -129,7 +138,7 @@ export default function FindToolCard() {
     }
     return allTools
       .map((t) => ({ tool: t, s: score(t, q) }))
-      .filter((r) => r.s > 0)
+      .filter((r) => r.s > 0 && ((!r.tool.seoOnly && !r.tool.hideFromDrawer) || q === r.tool.slug))
       .sort((a, b) => b.s - a.s || a.tool.title.localeCompare(b.tool.title))
       .slice(0, 6)
       .map((r) => r.tool)

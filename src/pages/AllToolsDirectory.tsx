@@ -12,7 +12,7 @@ export default function AllToolsDirectory() {
   const [query, setQuery] = useState('')
   const [showPermutations, setShowPermutations] = useState(false)
   const counts = useMemo(() => Object.fromEntries(CATEGORIES.map((c) => [c, c === 'all' ? toolsRegistry.length : toolsRegistry.filter((t) => t.category === c).length])), [])
-  const filtered = toolsRegistry.filter((tool) => (showPermutations || !tool.hideFromDrawer) && (category === 'all' || tool.category === category) && `${tool.title} ${tool.slug} ${tool.shortDesc}`.toLowerCase().includes(query.toLowerCase()))
+  const filtered = toolsRegistry.filter((tool) => (showPermutations || (!tool.hideFromDrawer && !tool.seoOnly)) && (category === 'all' || tool.category === category) && `${tool.title} ${tool.slug} ${tool.shortDesc}`.toLowerCase().includes(query.toLowerCase()))
   return (
     <div className="app-shell"><Navbar />
       <Helmet><title>All Tools — Fileora</title><meta name="description" content="Browse all Fileora client-side tools." /><link rel="canonical" href="https://fileora.tech/tools" /></Helmet>

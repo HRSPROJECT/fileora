@@ -13,7 +13,19 @@ import { designTools } from './categories/design'
 import { audioTools } from './categories/audio'
 import { aiTools } from './categories/ai'
 
-export const toolsRegistry: ToolDefinition[] = [...pdfTools, ...imageTools, ...videoTools, ...legacyTools, ...extraTools, ...utilityTools, ...devTools, ...dataTools, ...textTools, ...securityTools, ...designTools, ...audioTools, ...aiTools]
+const FLAGSHIP_SLUGS = new Set(['video-converter','compress-video','video-compressor','video-resizer','trim-video','merge-video','repeat-video','mp4-to-mp3','mov-to-mp3','compress-pdf','merge-pdf','split-pdf','pdf-to-jpg','compress','resize','convert','csv-to-json','json-formatter'])
+const isClone = (tool: ToolDefinition) => {
+  const slug = tool.slug
+  if (FLAGSHIP_SLUGS.has(slug)) return false
+  if (slug.startsWith('unit-')) return true
+  if (slug.startsWith('image-') && slug.includes('-to-')) return true
+  if (/instagram|youtube|linkedin|twitter|facebook|pinterest|tiktok|favicon-|app-icon|whatsapp-dp|telegram-dp|discord-avatar|github-avatar|zoom-background|teams-background|shopify|etsy/.test(slug)) return true
+  if (/resize-(1080p|720p|480p|360p)|resize-video|video-(720p|1080p|480p|360p)-resizer|rotate-video|speed-|inspector|mute-video-2|discord-10mb|whatsapp-video|email-25mb/.test(slug)) return true
+  if (/compress-(100kb|200kb|500kb|1mb)/.test(slug) || /pdf-to-(png|webp)-[0-9]/.test(slug) || /compress-pdf-(100kb|200kb|500kb|1mb)/.test(slug)) return true
+  if (tool.presetParams && ('format' in tool.presetParams || 'to' in tool.presetParams) && slug.includes('-to-') && !FLAGSHIP_SLUGS.has(slug)) return true
+  return false
+}
+export const toolsRegistry: ToolDefinition[] = [...pdfTools, ...imageTools, ...videoTools, ...legacyTools, ...extraTools, ...utilityTools, ...devTools, ...dataTools, ...textTools, ...securityTools, ...designTools, ...audioTools, ...aiTools].map((tool) => (isClone(tool) ? { ...tool, hideFromDrawer: true, seoOnly: true } : tool))
 
 const bySlug = new Map(toolsRegistry.map((tool) => [tool.slug, tool]))
 const byId = new Map(toolsRegistry.map((tool) => [tool.id, tool]))
